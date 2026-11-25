@@ -1,0 +1,33 @@
+# Security & Privacy — FocusFlow
+
+## Threat model and boundaries
+Offline-first app processes private local media metadata, playback preferences and session state. Threats: excessive permissions, inaccessible or malicious media/metadata, URI/path traversal, stale grants, unintended audio/DND changes, local logs/backups, dependency supply chain, leaked ADB/signing keys. No server, auth, JWT, TLS service or API keys required for MVP. Do not invent auth or encrypt everything without a threat model. OS sandbox is baseline; SQLite is not encrypted by default. Rooted/compromised devices are outside guarantee.
+
+## Permissions / least privilege
+| Capability | Policy |
+|---|---|
+| Android local music | API 33+ READ_MEDIA_AUDIO when Scan tapped; older supported versions READ_EXTERNAL_STORAGE limited maxSdkVersion=32 when needed. Use MediaStore. |
+| Manual import | SAF/document picker, scoped grant only. iOS security-scoped files/bookmarks or explicit local copy. |
+| DND | ACCESS_NOTIFICATION_POLICY special access with clear opt-in and Settings handoff; verify grant after return. Never use AccessibilityService for this. |
+| Wake screen | Only visible active timer when user enables; release on pause of app/exit/error. |
+| Background media | Declare foreground service/media playback types and required permissions only for legitimate playback. Provide required system media notification; do not promise hiding it. |
+| Boundary reminder | Request notification permission only for optional reminders as required by OS. Exact alarm permission only with validated necessity/policy; not default. |
+
+Never request MANAGE_EXTERNAL_STORAGE, microphone, contacts, location, SMS or broad notification listener. Do not cancel other apps' notifications. No network permission for production unless a reviewed feature needs it; inspect merged manifests per build type (debug tooling may differ). Permission denial/revocation cannot block timer. Display a clear in-app explanation and retry/manual fallback, never force user to Settings repeatedly.
+
+## DND and audio safety
+App-owned automatic rule only. Preserve existing user DND and critical exceptions; avoid global changes even on old Android if ownership uncertain. Store rule ID/cleanup marker before activation, deactivate only owned rule on completion/stop, handle crash gap on next app launch, disclose that force-stop may delay cleanup. User manual disable wins. Never bypass OS mute/DND/call audio focus or raise system volume. Respect headphones removal, audio interruptions, background restrictions and media controls. In break/warning prevent accidental playback. Do not use silent track or unrestricted service to evade OS lifecycle. DND does not guarantee zero notifications or cue audibility. iOS manual Focus only.
+
+## Local storage / input
+Use app-private Drift database, parameterized queries, transactions, constraints; validate all external metadata, truncate display strings safely and escape in logs/UI if applicable. Restrict MIME/extension and verify actual decoder result; handle malformed files, huge artwork, null metadata, revoked URI and removable storage. Bound file reads/thumbnail decoding, never execute metadata or external code. Normalize relative managed import paths and verify canonical path stays within app-owned directory; avoid trusting arbitrary content URIs from untrusted input; resolve via OS grants. No automatic source deletion; explicit import shows storage usage. Release scoped resource handles, clear ephemeral cache safely.
+
+No MP3 upload, telemetry or third-party analytics in MVP. Do not print full path, filename, metadata, URI, bookmark, ADB keys or sensitive logs in production. Redact errors and stack details shown to users. Backup policy: exclude active sessions, DND state, ADB/signing keys and nonportable URI/bookmark data; simplest v1 exclude app DB/media imports from cloud backup until restore behavior designed, disclose in privacy notes. Device-local settings/playlist loss on uninstall is expected. If encryption later required, use vetted storage and Keychain/Keystore keys, not hard-coded secrets.
+
+## Dependencies and release
+Pin SDK and packages, commit lockfile, verify package license/maintenance/native code and update cadence, review transitive manifest permissions, run dependency/security checks where available, document exceptions. No private APIs or fake entitlements. License all cue/audio/font assets and keep attribution. Store distribution: verify current Play target SDK, foreground-service declarations, Data Safety, privacy policy, iOS privacy manifests if applicable before release. Future theme billing through official store IAP with purchase/restore and validated entitlement design; not implemented in MVP.
+
+## Development environment
+Non-root Docker, pinned toolchain, minimal privileges, no host Docker socket, no secrets in image/compose/git. ADB keys in scoped local volume, pairing only trusted LAN; no 0.0.0.0 public ADB, no unauthenticated emulator. Disable wireless debugging after use. Signing key/password in protected secret store, never committed; CI release manual/protected. Review APK merged manifest and debug/release differences.
+
+## Security acceptance
+Test denied/revoked permissions, corrupt audio, malformed metadata, path containment, SQL values, DND user override + force-stop recovery, backup/restore behavior, release log redaction, service permissions, manifest diff, no unexpected network calls in offline mode. Report findings with evidence and severity; no claim of security audit or compliance without testing.
