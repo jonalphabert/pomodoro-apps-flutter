@@ -1,0 +1,872 @@
+{
+  "_meta": {
+    "description": "This file contains a serialized version of schema entities for drift.",
+    "version": "1.3.0"
+  },
+  "options": {
+    "store_date_time_values_as_text": false
+  },
+  "entities": [
+    {
+      "id": 0,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "tracks",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "PRIMARY KEY NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "source_kind",
+            "getter_name": "sourceKind",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (source_kind IN ('mediastore', 'saf', 'ios_bookmark', 'managed_import'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "source_key",
+            "getter_name": "sourceKey",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "locator",
+            "getter_name": "locator",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "title",
+            "getter_name": "title",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "artist",
+            "getter_name": "artist",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "album",
+            "getter_name": "album",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "duration_ms",
+            "getter_name": "durationMs",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "CHECK (duration_ms >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "mime_type",
+            "getter_name": "mimeType",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "size_bytes",
+            "getter_name": "sizeBytes",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "CHECK (size_bytes >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "modified_at_ms",
+            "getter_name": "modifiedAtMs",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "availability",
+            "getter_name": "availability",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 'available' CHECK (availability IN ('available', 'missing', 'denied', 'corrupt'))",
+            "default_dart": "const CustomExpression('\\'available\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "last_seen_at_ms",
+            "getter_name": "lastSeenAtMs",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "UNIQUE(source_kind, source_key)"
+        ],
+        "unique_keys": [
+          [
+            "source_kind",
+            "source_key"
+          ]
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "references": [
+        0
+      ],
+      "type": "index",
+      "data": {
+        "on": 0,
+        "name": "tracks_title_idx",
+        "sql": "CREATE INDEX tracks_title_idx ON tracks(title COLLATE NOCASE, id);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 2,
+      "references": [
+        0
+      ],
+      "type": "index",
+      "data": {
+        "on": 0,
+        "name": "tracks_availability_idx",
+        "sql": "CREATE INDEX tracks_availability_idx ON tracks(availability);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 3,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "playlists",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "PRIMARY KEY NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "name",
+            "getter_name": "name",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 80)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "name_key",
+            "getter_name": "nameKey",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL UNIQUE",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "unique"
+            ]
+          },
+          {
+            "name": "created_at_ms",
+            "getter_name": "createdAtMs",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "updated_at_ms",
+            "getter_name": "updatedAtMs",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    },
+    {
+      "id": 4,
+      "references": [
+        3,
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "playlist_tracks",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "playlist_id",
+            "getter_name": "playlistId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL REFERENCES playlists(id)ON DELETE CASCADE",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "playlists",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "track_id",
+            "getter_name": "trackId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL REFERENCES tracks(id)ON DELETE RESTRICT",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "tracks",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "restrict"
+                }
+              }
+            ]
+          },
+          {
+            "name": "position",
+            "getter_name": "position",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (position >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "added_at_ms",
+            "getter_name": "addedAtMs",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "PRIMARY KEY(playlist_id, track_id)",
+          "UNIQUE(playlist_id, position)"
+        ],
+        "explicit_pk": [
+          "playlist_id",
+          "track_id"
+        ],
+        "unique_keys": [
+          [
+            "playlist_id",
+            "position"
+          ]
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "references": [
+        4
+      ],
+      "type": "index",
+      "data": {
+        "on": 4,
+        "name": "playlist_tracks_track_idx",
+        "sql": "CREATE INDEX playlist_tracks_track_idx ON playlist_tracks(track_id);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 6,
+      "references": [
+        3
+      ],
+      "type": "table",
+      "data": {
+        "name": "settings",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "PRIMARY KEY CHECK (id = 1)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "theme_id",
+            "getter_name": "themeId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 'light'",
+            "default_dart": "const CustomExpression('\\'light\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "preset_id",
+            "getter_name": "presetId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 'classic' CHECK (preset_id IN ('classic', 'deep', 'custom'))",
+            "default_dart": "const CustomExpression('\\'classic\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "focus_seconds",
+            "getter_name": "focusSeconds",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 1500 CHECK (focus_seconds BETWEEN 60 AND 10800 AND focus_seconds % 60 = 0)",
+            "default_dart": "const CustomExpression('1500')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "break_seconds",
+            "getter_name": "breakSeconds",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 300 CHECK (break_seconds BETWEEN 60 AND 3600 AND break_seconds % 60 = 0)",
+            "default_dart": "const CustomExpression('300')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "cycles",
+            "getter_name": "cycles",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 4 CHECK (cycles BETWEEN 1 AND 20)",
+            "default_dart": "const CustomExpression('4')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "focus_playlist_id",
+            "getter_name": "focusPlaylistId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "REFERENCES playlists(id)ON DELETE SET NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "playlists",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "setNull"
+                }
+              }
+            ]
+          },
+          {
+            "name": "music_gain",
+            "getter_name": "musicGain",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 0.8 CHECK (music_gain BETWEEN 0 AND 1)",
+            "default_dart": "const CustomExpression('0.8')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "cue_gain",
+            "getter_name": "cueGain",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 1 CHECK (cue_gain BETWEEN 0 AND 1)",
+            "default_dart": "const CustomExpression('1')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "cue_enabled",
+            "getter_name": "cueEnabled",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 1 CHECK (cue_enabled IN (0, 1))",
+            "default_dart": "const CustomExpression('1')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "haptic_enabled",
+            "getter_name": "hapticEnabled",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 0 CHECK (haptic_enabled IN (0, 1))",
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "dnd_enabled",
+            "getter_name": "dndEnabled",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 0 CHECK (dnd_enabled IN (0, 1))",
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "keep_awake",
+            "getter_name": "keepAwake",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 1 CHECK (keep_awake IN (0, 1))",
+            "default_dart": "const CustomExpression('1')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "focus_shuffle",
+            "getter_name": "focusShuffle",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 0 CHECK (focus_shuffle IN (0, 1))",
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    },
+    {
+      "id": 7,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "active_session",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "singleton_id",
+            "getter_name": "singletonId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "PRIMARY KEY CHECK (singleton_id = 1)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "session_id",
+            "getter_name": "sessionId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL UNIQUE",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "unique"
+            ]
+          },
+          {
+            "name": "status",
+            "getter_name": "status",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (status IN ('running', 'paused', 'completed', 'cancelled'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "config_json",
+            "getter_name": "configJson",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "config_version",
+            "getter_name": "configVersion",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 1",
+            "default_dart": "const CustomExpression('1')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "phase_ordinal",
+            "getter_name": "phaseOrdinal",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (phase_ordinal >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "deadline_utc_ms",
+            "getter_name": "deadlineUtcMs",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "deadline_monotonic_ms",
+            "getter_name": "deadlineMonotonicMs",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "boot_token",
+            "getter_name": "bootToken",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "paused_remaining_ms",
+            "getter_name": "pausedRemainingMs",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "CHECK (paused_remaining_ms >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "last_cue_second",
+            "getter_name": "lastCueSecond",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "CHECK (last_cue_second BETWEEN 1 AND 5)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "revision",
+            "getter_name": "revision",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (revision >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "started_at_ms",
+            "getter_name": "startedAtMs",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "updated_at_ms",
+            "getter_name": "updatedAtMs",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "CHECK(status != 'running' OR deadline_utc_ms IS NOT NULL)",
+          "CHECK(status != 'paused' OR paused_remaining_ms IS NOT NULL)"
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "references": [
+        7
+      ],
+      "type": "table",
+      "data": {
+        "name": "session_effects",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "session_id",
+            "getter_name": "sessionId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "PRIMARY KEY REFERENCES active_session(session_id)ON DELETE RESTRICT",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key",
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "active_session",
+                    "column": "session_id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "restrict"
+                }
+              }
+            ]
+          },
+          {
+            "name": "dnd_rule_id",
+            "getter_name": "dndRuleId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "dnd_cleanup_pending",
+            "getter_name": "dndCleanupPending",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 0 CHECK (dnd_cleanup_pending IN (0, 1))",
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "reminder_cleanup_pending",
+            "getter_name": "reminderCleanupPending",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 0 CHECK (reminder_cleanup_pending IN (0, 1))",
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "playback_snapshot_json",
+            "getter_name": "playbackSnapshotJson",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "updated_at_ms",
+            "getter_name": "updatedAtMs",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    }
+  ],
+  "fixed_sql": [
+    {
+      "name": "tracks",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"tracks\" (\"id\" TEXT PRIMARY KEY NOT NULL, \"source_kind\" TEXT NOT NULL CHECK (source_kind IN ('mediastore', 'saf', 'ios_bookmark', 'managed_import')), \"source_key\" TEXT NOT NULL, \"locator\" TEXT NOT NULL, \"title\" TEXT NOT NULL, \"artist\" TEXT, \"album\" TEXT, \"duration_ms\" INTEGER CHECK (duration_ms >= 0), \"mime_type\" TEXT, \"size_bytes\" INTEGER CHECK (size_bytes >= 0), \"modified_at_ms\" INTEGER, \"availability\" TEXT NOT NULL DEFAULT 'available' CHECK (availability IN ('available', 'missing', 'denied', 'corrupt')), \"last_seen_at_ms\" INTEGER NOT NULL, UNIQUE(source_kind, source_key));"
+        }
+      ]
+    },
+    {
+      "name": "tracks_title_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX tracks_title_idx ON tracks (title COLLATE NOCASE, id)"
+        }
+      ]
+    },
+    {
+      "name": "tracks_availability_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX tracks_availability_idx ON tracks (availability)"
+        }
+      ]
+    },
+    {
+      "name": "playlists",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"playlists\" (\"id\" TEXT PRIMARY KEY NOT NULL, \"name\" TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 80), \"name_key\" TEXT NOT NULL UNIQUE, \"created_at_ms\" INTEGER NOT NULL, \"updated_at_ms\" INTEGER NOT NULL);"
+        }
+      ]
+    },
+    {
+      "name": "playlist_tracks",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"playlist_tracks\" (\"playlist_id\" TEXT NOT NULL REFERENCES playlists(id)ON DELETE CASCADE, \"track_id\" TEXT NOT NULL REFERENCES tracks(id)ON DELETE RESTRICT, \"position\" INTEGER NOT NULL CHECK (position >= 0), \"added_at_ms\" INTEGER NOT NULL, PRIMARY KEY(playlist_id, track_id), UNIQUE(playlist_id, position));"
+        }
+      ]
+    },
+    {
+      "name": "playlist_tracks_track_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX playlist_tracks_track_idx ON playlist_tracks (track_id)"
+        }
+      ]
+    },
+    {
+      "name": "settings",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" INTEGER PRIMARY KEY CHECK (id = 1), \"theme_id\" TEXT NOT NULL DEFAULT 'light', \"preset_id\" TEXT NOT NULL DEFAULT 'classic' CHECK (preset_id IN ('classic', 'deep', 'custom')), \"focus_seconds\" INTEGER NOT NULL DEFAULT 1500 CHECK (focus_seconds BETWEEN 60 AND 10800 AND focus_seconds % 60 = 0), \"break_seconds\" INTEGER NOT NULL DEFAULT 300 CHECK (break_seconds BETWEEN 60 AND 3600 AND break_seconds % 60 = 0), \"cycles\" INTEGER NOT NULL DEFAULT 4 CHECK (cycles BETWEEN 1 AND 20), \"focus_playlist_id\" TEXT REFERENCES playlists(id)ON DELETE SET NULL, \"music_gain\" REAL NOT NULL DEFAULT 0.8 CHECK (music_gain BETWEEN 0 AND 1), \"cue_gain\" REAL NOT NULL DEFAULT 1 CHECK (cue_gain BETWEEN 0 AND 1), \"cue_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (cue_enabled IN (0, 1)), \"haptic_enabled\" INTEGER NOT NULL DEFAULT 0 CHECK (haptic_enabled IN (0, 1)), \"dnd_enabled\" INTEGER NOT NULL DEFAULT 0 CHECK (dnd_enabled IN (0, 1)), \"keep_awake\" INTEGER NOT NULL DEFAULT 1 CHECK (keep_awake IN (0, 1)), \"focus_shuffle\" INTEGER NOT NULL DEFAULT 0 CHECK (focus_shuffle IN (0, 1)));"
+        }
+      ]
+    },
+    {
+      "name": "active_session",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"active_session\" (\"singleton_id\" INTEGER PRIMARY KEY CHECK (singleton_id = 1), \"session_id\" TEXT NOT NULL UNIQUE, \"status\" TEXT NOT NULL CHECK (status IN ('running', 'paused', 'completed', 'cancelled')), \"config_json\" TEXT NOT NULL, \"config_version\" INTEGER NOT NULL DEFAULT 1, \"phase_ordinal\" INTEGER NOT NULL CHECK (phase_ordinal >= 0), \"deadline_utc_ms\" INTEGER, \"deadline_monotonic_ms\" INTEGER, \"boot_token\" TEXT, \"paused_remaining_ms\" INTEGER CHECK (paused_remaining_ms >= 0), \"last_cue_second\" INTEGER CHECK (last_cue_second BETWEEN 1 AND 5), \"revision\" INTEGER NOT NULL CHECK (revision >= 0), \"started_at_ms\" INTEGER NOT NULL, \"updated_at_ms\" INTEGER NOT NULL, CHECK(status != 'running' OR deadline_utc_ms IS NOT NULL), CHECK(status != 'paused' OR paused_remaining_ms IS NOT NULL));"
+        }
+      ]
+    },
+    {
+      "name": "session_effects",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"session_effects\" (\"session_id\" TEXT PRIMARY KEY REFERENCES active_session(session_id)ON DELETE RESTRICT, \"dnd_rule_id\" TEXT, \"dnd_cleanup_pending\" INTEGER NOT NULL DEFAULT 0 CHECK (dnd_cleanup_pending IN (0, 1)), \"reminder_cleanup_pending\" INTEGER NOT NULL DEFAULT 0 CHECK (reminder_cleanup_pending IN (0, 1)), \"playback_snapshot_json\" TEXT, \"updated_at_ms\" INTEGER NOT NULL);"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+-- FocusFlow local schema v1. Source of truth: Database_local.md §2.
+-- Kept textually identical to the logical SQL (plus Drift row-class names via
+-- `AS`) so schema review is a diff, not a translation. Seed row is inserted
+-- by AppDatabase.migration.onCreate.
+
+CREATE TABLE tracks (
+  id TEXT PRIMARY KEY NOT NULL,
+  source_kind TEXT NOT NULL CHECK(source_kind IN ('mediastore','saf','ios_bookmark','managed_import')),
+  source_key TEXT NOT NULL,
+  locator TEXT NOT NULL,
+  title TEXT NOT NULL,
+  artist TEXT,
+  album TEXT,
+  duration_ms INTEGER CHECK(duration_ms >= 0),
+  mime_type TEXT,
+  size_bytes INTEGER CHECK(size_bytes >= 0),
+  modified_at_ms INTEGER,
+  availability TEXT NOT NULL DEFAULT 'available' CHECK(availability IN ('available','missing','denied','corrupt')),
+  last_seen_at_ms INTEGER NOT NULL,
+  UNIQUE(source_kind, source_key)
+) AS TrackRow;
+
+CREATE INDEX tracks_title_idx ON tracks(title COLLATE NOCASE, id);
+CREATE INDEX tracks_availability_idx ON tracks(availability);
+
+CREATE TABLE playlists (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 80),
+  name_key TEXT NOT NULL UNIQUE,
+  created_at_ms INTEGER NOT NULL,
+  updated_at_ms INTEGER NOT NULL
+) AS PlaylistRow;
+
+CREATE TABLE playlist_tracks (
+  playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+  track_id TEXT NOT NULL REFERENCES tracks(id) ON DELETE RESTRICT,
+  position INTEGER NOT NULL CHECK(position >= 0),
+  added_at_ms INTEGER NOT NULL,
+  PRIMARY KEY(playlist_id, track_id),
+  UNIQUE(playlist_id, position)
+) AS PlaylistTrackRow;
+
+CREATE INDEX playlist_tracks_track_idx ON playlist_tracks(track_id);
+
+CREATE TABLE settings (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  theme_id TEXT NOT NULL DEFAULT 'light',
+  preset_id TEXT NOT NULL DEFAULT 'classic' CHECK(preset_id IN ('classic','deep','custom')),
+  focus_seconds INTEGER NOT NULL DEFAULT 1500 CHECK(focus_seconds BETWEEN 60 AND 10800 AND focus_seconds % 60 = 0),
+  break_seconds INTEGER NOT NULL DEFAULT 300 CHECK(break_seconds BETWEEN 60 AND 3600 AND break_seconds % 60 = 0),
+  cycles INTEGER NOT NULL DEFAULT 4 CHECK(cycles BETWEEN 1 AND 20),
+  focus_playlist_id TEXT REFERENCES playlists(id) ON DELETE SET NULL,
+  music_gain REAL NOT NULL DEFAULT 0.8 CHECK(music_gain BETWEEN 0 AND 1),
+  cue_gain REAL NOT NULL DEFAULT 1 CHECK(cue_gain BETWEEN 0 AND 1),
+  cue_enabled INTEGER NOT NULL DEFAULT 1 CHECK(cue_enabled IN (0,1)),
+  haptic_enabled INTEGER NOT NULL DEFAULT 0 CHECK(haptic_enabled IN (0,1)),
+  dnd_enabled INTEGER NOT NULL DEFAULT 0 CHECK(dnd_enabled IN (0,1)),
+  keep_awake INTEGER NOT NULL DEFAULT 1 CHECK(keep_awake IN (0,1)),
+  focus_shuffle INTEGER NOT NULL DEFAULT 0 CHECK(focus_shuffle IN (0,1))
+) AS SettingsRow;
+
+CREATE TABLE active_session (
+  singleton_id INTEGER PRIMARY KEY CHECK(singleton_id = 1),
+  session_id TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL CHECK(status IN ('running','paused','completed','cancelled')),
+  config_json TEXT NOT NULL,
+  config_version INTEGER NOT NULL DEFAULT 1,
+  phase_ordinal INTEGER NOT NULL CHECK(phase_ordinal >= 0),
+  deadline_utc_ms INTEGER,
+  deadline_monotonic_ms INTEGER,
+  boot_token TEXT,
+  paused_remaining_ms INTEGER CHECK(paused_remaining_ms >= 0),
+  last_cue_second INTEGER CHECK(last_cue_second BETWEEN 1 AND 5),
+  revision INTEGER NOT NULL CHECK(revision >= 0),
+  started_at_ms INTEGER NOT NULL,
+  updated_at_ms INTEGER NOT NULL,
+  CHECK(status != 'running' OR deadline_utc_ms IS NOT NULL),
+  CHECK(status != 'paused' OR paused_remaining_ms IS NOT NULL)
+) AS ActiveSessionRow;
+
+CREATE TABLE session_effects (
+  session_id TEXT PRIMARY KEY REFERENCES active_session(session_id) ON DELETE RESTRICT,
+  dnd_rule_id TEXT,
+  dnd_cleanup_pending INTEGER NOT NULL DEFAULT 0 CHECK(dnd_cleanup_pending IN (0,1)),
+  reminder_cleanup_pending INTEGER NOT NULL DEFAULT 0 CHECK(reminder_cleanup_pending IN (0,1)),
+  playback_snapshot_json TEXT,
+  updated_at_ms INTEGER NOT NULL
+) AS SessionEffectRow;
