@@ -1,0 +1,4 @@
+# Build context is docker/ only; nothing from the repo (source, keys, media)
+# is ever sent to the Docker daemon.
+*
+!Dockerfile

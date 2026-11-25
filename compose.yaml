@@ -1,0 +1,32 @@
+# FocusFlow dev environment. Build/test only; device execution is via trusted wireless ADB.
+# No privileged mode, no Docker socket, no published ports, no secrets.
+name: focusflow
+
+services:
+  dev:
+    build:
+      context: ./docker
+      args:
+        ACCEPT_ANDROID_SDK_LICENSES: ${ACCEPT_ANDROID_SDK_LICENSES:-no}
+    image: focusflow-dev:flutter-3.50.1
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - pub-cache:/home/dev/.pub-cache
+      - gradle-cache:/home/dev/.gradle
+      # ADB RSA keys stay in a scoped named volume, never in the image or repo.
+      - adb-keys:/home/dev/.android
+    environment:
+      # Keep Gradle inside the Docker Desktop memory budget (~7.5 GiB on this host).
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stdin_open: true
+    tty: true
+
+volumes:
+  pub-cache:
+  gradle-cache:
+  adb-keys:
