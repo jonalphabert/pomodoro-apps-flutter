@@ -1,0 +1,18 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-24T10:00:00Z"},
+  "title": "FocusFlow Prototype",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1520, "h": 1100, "title": "Interactive prototype (all routes)", "is_interactive": true},
+    "Themes.dc.html": {"x": 1600, "y": 0, "w": 1760, "h": 1100, "title": "Five themes × main screens"},
+    "Handoff.dc.html": {"x": 3440, "y": 0, "w": 1440, "h": 3100, "title": "Flutter handoff: tokens, contrast, components"},
+    "Inventory.dc.html": {"x": 4960, "y": 0, "w": 1440, "h": 2500, "title": "State inventory, navigation map, QA"}
+  },
+  "order": ["Main.dc.html", "Themes.dc.html", "Handoff.dc.html", "Inventory.dc.html"],
+  "notes": {
+    "rowtitle": {"x": 0, "y": -300, "text": "FocusFlow: offline Pomodoro + local music, design prototype v0.2", "kind": "title1", "maxW": 6400}
+  },
+  "designSystems": []
+}

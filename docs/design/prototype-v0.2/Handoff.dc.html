@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FocusFlow Flutter handoff</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.tab{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+</style>
+</helmet>
+<div style="width: 1440px; padding: 56px 64px; background: #FAFAF8; color: #1E2227; font-family: system-ui, Roboto, -apple-system, 'Segoe UI', sans-serif; display: flex; flex-direction: column; gap: 44px;">
+  <header style="display: flex; flex-direction: column; gap: 8px;">
+    <h1 style="margin: 0; font-size: 36px; line-height: 44px; font-weight: 650;">Handoff to Flutter</h1>
+    <p style="margin: 0; font-size: 17px; line-height: 26px; color: #4A5159; max-width: 980px;">Semantic tokens for a <span class="mono">ThemeExtension&lt;FocusFlowTokens&gt;</span> on top of Material 3. Each screen reads tokens by role, so there are no per-theme screen variants. Values come from Design_System.md, with one proposed addition (<span class="mono">divider</span>).</p>
+    <div style="padding: 14px 18px; border-radius: 14px; background: #FFF6E5; border: 1px solid #E2C28A; font-size: 15px; line-height: 23px; color: #3D2A00; max-width: 1100px;"><b>v0.2 scope change (owner decision):</b> on-device session history and statistics move from P-12 "Later" into the MVP. That adds a Progress tab, a "Save session history" setting and Clear history. PRD §2, §4 ("do not persist analytics/history") and §9, plus Architecture.md and Testing.md, need matching updates. Also new: a Quick start card is the first thing on app open; the Android app shortcut / iOS Quick Action "Start last focus" opens straight into the active session.</div>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 14px;">
+    <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">1 · Colour tokens</h2>
+    <div style="border-radius: 14px; border: 1px solid #D5D9DE; overflow: hidden; background: #FFFFFF;">
+      <div style="display: grid; grid-template-columns: 220px 220px repeat(5, minmax(0, 1fr)); background: #F0F2F4; font-size: 13px; font-weight: 700;">
+        <div style="padding: 10px 14px;">Token</div><div style="padding: 10px 14px;">Flutter getter</div>
+        <sc-for list="{{ themeHeads }}" as="h" hint-placeholder-count="5"><div style="padding: 10px 14px;">{{h.name}}</div></sc-for>
+      </div>
+      <sc-for list="{{ tokenRows }}" as="r" hint-placeholder-count="13">
+        <div style="display: grid; grid-template-columns: 220px 220px repeat(5, minmax(0, 1fr)); border-top: 1px solid #E4E7EA; font-size: 13px; align-items: center;">
+          <div style="padding: 8px 14px; display: flex; flex-direction: column;"><span class="mono" style="font-weight: 600;">{{r.k}}</span><span style="font-size: 12px; color: #4A5159;">{{r.use}}</span></div>
+          <div class="mono" style="padding: 8px 14px; font-size: 12px; color: #3B4148;">{{r.flutter}}</div>
+          <sc-for list="{{r.vals}}" as="v" hint-placeholder-count="5">
+            <div style="padding: 8px 14px; display: flex; align-items: center; gap: 8px;"><span style="width: 22px; height: 22px; border-radius: 6px; background: {{v.hex}}; border: 1px solid rgba(0,0,0,0.2); flex-shrink: 0;"></span><span class="mono tab" style="font-size: 12px;">{{v.hex}}</span></div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+    <p style="margin: 0; font-size: 14px; line-height: 21px; color: #4A5159; max-width: 1100px;">Registry IDs: <span class="mono">light</span> (default), <span class="mono">dark</span>, <span class="mono">high_contrast_light</span>, <span class="mono">high_contrast_dark</span>, <span class="mono">pastel</span>, all free. High-contrast themes also set <span class="mono">borderWidth = 2</span>, <span class="mono">elevation = 0</span> and make <span class="mono">divider</span> equal to <span class="mono">outline</span>. A future locked theme is just another registry entry with a <span class="mono">locked</span> flag on its preview card; no purchase UI in MVP.</p>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 14px;">
+    <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">2 · Contrast check of the pairs the UI actually uses</h2>
+    <p style="margin: 0; font-size: 15px; line-height: 23px; color: #4A5159; max-width: 1100px;">WCAG 2.x relative luminance, calculated live from the tokens above. {{summary}}</p>
+    <div style="border-radius: 14px; border: 1px solid #D5D9DE; overflow: hidden; background: #FFFFFF;">
+      <div style="display: grid; grid-template-columns: 300px 110px repeat(5, minmax(0, 1fr)); background: #F0F2F4; font-size: 13px; font-weight: 700;">
+        <div style="padding: 10px 14px;">Foreground / background · where</div><div style="padding: 10px 14px;">Needs</div>
+        <sc-for list="{{ themeHeads }}" as="h" hint-placeholder-count="5"><div style="padding: 10px 14px;">{{h.name}}</div></sc-for>
+      </div>
+      <sc-for list="{{ pairRows }}" as="p" hint-placeholder-count="14">
+        <div style="display: grid; grid-template-columns: 300px 110px repeat(5, minmax(0, 1fr)); border-top: 1px solid #E4E7EA; font-size: 13px; align-items: center;">
+          <div style="padding: 8px 14px; display: flex; flex-direction: column;"><span class="mono" style="font-weight: 600;">{{p.label}}</span><span style="font-size: 12px; color: #4A5159;">{{p.where}}</span></div>
+          <div class="tab" style="padding: 8px 14px;">≥ {{p.min}}:1</div>
+          <sc-for list="{{p.cells}}" as="c" hint-placeholder-count="5">
+            <div class="tab" style="padding: 8px 14px; display: flex; align-items: center; gap: 8px;">
+              <span style="padding: 3px 8px; border-radius: 6px; background: {{c.bg}}; color: {{c.fg}}; font-weight: 600; font-size: 12px; border: 1px solid rgba(0,0,0,0.15);">Aa</span>
+              <span style="font-weight: 600;">{{c.ratio}}</span>
+              <span style="font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid {{c.tagColor}}; color: {{c.tagColor}};">{{c.tag}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;">
+      <div style="padding: 16px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D5D9DE; font-size: 14px; line-height: 21px;"><b>Closest to the limit.</b> Light and Pastel <span class="mono">outline</span> on <span class="mono">surfaceAlt</span> (about 3.3:1) only just pass 3:1. Use them for field and switch borders on <span class="mono">surface</span>, not on tinted panels; inside custom-duration panels the steppers sit on <span class="mono">surface</span> for this reason.</div>
+      <div style="padding: 16px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D5D9DE; font-size: 14px; line-height: 21px;"><b>Proposed token: divider.</b> A hairline for decorative separators only (Light #DCE1D9, Dark #2F3B33, Pastel #E8D9EA, HC = outline). It never marks the edge of a control, so 3:1 doesn't apply. Record it in Design_System.md if accepted.</div>
+      <div style="padding: 16px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D5D9DE; font-size: 14px; line-height: 21px;"><b>Disabled state.</b> Not done with opacity. Fill <span class="mono">surfaceAlt</span>, text <span class="mono">textSecondary</span> (≥5.5:1 in every theme), 2dp <i>dashed</i> <span class="mono">outline</span>, plus a visible reason (e.g. "Fix the highlighted value to start").</div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px;">
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">3 · Type</h2>
+      <div style="border-radius: 14px; border: 1px solid #D5D9DE; background: #FFFFFF; overflow: hidden;">
+        <sc-for list="{{ typeRows }}" as="ty" hint-placeholder-count="6">
+          <div style="display: grid; grid-template-columns: 150px 1fr 220px; gap: 12px; padding: 10px 14px; border-top: 1px solid #E4E7EA; align-items: center;">
+            <span class="mono" style="font-size: 12px; font-weight: 600;">{{ty.k}}</span>
+            <span style="font-size: {{ty.size}}; line-height: {{ty.lh}}; font-weight: {{ty.w}}; white-space: nowrap; overflow: hidden;">{{ty.sample}}</span>
+            <span class="mono" style="font-size: 12px; color: #3B4148;">{{ty.spec}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <p style="margin: 0; font-size: 14px; line-height: 21px; color: #4A5159;">System sans (Roboto / SF). The countdown uses <span class="mono">FontFeature.tabularFigures()</span>, weight 600, <span class="mono">height: 1.0</span>, and is sized by <span class="mono">LayoutBuilder</span> to fit the safe area (64–160). It ignores <span class="mono">textScaler</span> because it already fills the space; every other style follows <span class="mono">MediaQuery.textScalerOf</span> up to 200%.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">4 · Space, shape, motion</h2>
+      <div style="display: flex; gap: 10px; align-items: flex-end; padding: 16px; border-radius: 14px; border: 1px solid #D5D9DE; background: #FFFFFF;">
+        <sc-for list="{{ spaces }}" as="sp" hint-placeholder-count="9">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;"><span style="width: {{sp.px}}; height: {{sp.px}}; background: #365D45; border-radius: 2px;"></span><span class="mono tab" style="font-size: 11px;">{{sp.v}}</span></div>
+        </sc-for>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+        <sc-for list="{{ specs }}" as="sx" hint-placeholder-count="8">
+          <div style="padding: 12px 14px; border-radius: 12px; border: 1px solid #D5D9DE; background: #FFFFFF; display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 12px; color: #4A5159;">{{sx.k}}</span>
+            <span class="mono" style="font-size: 13px; font-weight: 600;">{{sx.v}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 14px;">
+    <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">5 · Components, states and accessible names</h2>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;">
+      <sc-for list="{{ comps }}" as="cp" hint-placeholder-count="9">
+        <div style="padding: 18px; border-radius: 14px; border: 1px solid #D5D9DE; background: #FFFFFF; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; gap: 8px; align-items: baseline;"><span style="font-size: 17px; font-weight: 650;">{{cp.name}}</span><span class="mono" style="font-size: 11px; color: #4A5159;">{{cp.widget}}</span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+            <sc-for list="{{cp.states}}" as="s" hint-placeholder-count="5"><span style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #EDF0EA; color: #202B23;">{{s.v}}</span></sc-for>
+          </div>
+          <div style="font-size: 13px; line-height: 20px; color: #3B4148;">{{cp.spec}}</div>
+          <div style="font-size: 12px; line-height: 18px; color: #4A5159;"><b>Semantics:</b> {{cp.a11y}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px;">
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">6 · Layout rules</h2>
+      <ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 24px; color: #2E3338; display: flex; flex-direction: column; gap: 4px;">
+        <li>Portrait shell: <span class="mono">Scaffold</span> + <span class="mono">NavigationBar</span> (Focus / Music / Settings). Mini-player goes in <span class="mono">bottomNavigationBar</span>'s column above the bar, only when a track is loaded.</li>
+        <li>Padding 20 (portrait), 24 (landscape), 16 when width &lt; 360. Content scrolls, and Start stays pinned above the nav inside <span class="mono">SafeArea</span>.</li>
+        <li>Active: its own route, no nav. <span class="mono">LayoutBuilder</span> breakpoints: <i>land</i> (w &gt; h, w &lt; 1000): clock centred, info + controls in one bottom row; <i>split</i> (w ≥ 1000): clock left 60%, 340dp control column; <i>port</i> fallback: stacked, scrollable.</li>
+        <li>Allow both <span class="mono">landscapeLeft</span> and <span class="mono">landscapeRight</span>. Padding follows <span class="mono">MediaQuery.viewPadding</span>, so the camera side gets the extra inset.</li>
+        <li>Sheets: modal bottom sheet in portrait; centred dialog (max 460dp) in landscape so it never covers the clock edge to edge.</li>
+        <li>At 200% text, labels wrap instead of truncating. Song titles may ellipsize, but their full text stays in Semantics.</li>
+      </ul>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">7 · Engine contracts the UI relies on</h2>
+      <ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 24px; color: #2E3338; display: flex; flex-direction: column; gap: 4px;">
+        <li>One session clock built on timestamps (<span class="mono">phaseEndAt</span>, or <span class="mono">remaining</span> while paused). The UI only reads it, and a ticker just triggers repaints.</li>
+        <li>Each tick reconciles the phase first, then cues: one token per <span class="mono">phaseIndex:second</span>. A jump from 6 s to 2 s emits only the 2 s cue and marks 3–5 as spent.</li>
+        <li>Music is allowed only when phase = focus AND remaining &gt; 5 s AND not paused AND not user-held AND not recovering.</li>
+        <li>Theme changes swap only the <span class="mono">ThemeExtension</span>; the audio and timer engines live above <span class="mono">MaterialApp</span> and are never rebuilt.</li>
+        <li>Screen reader: <span class="mono">SemanticsService.announce</span> fires on phase change, the first warning cue and completion only, never every second. The clock exposes a queryable label ("12 minutes 4 seconds left in Focus").</li>
+        <li>Reduced motion (<span class="mono">MediaQuery.disableAnimations</span>) turns crossfades and sheet slides into instant changes.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2300}}'>
+var NAMES = ['Light','Dark','HC Light','HC Dark','Pastel'];
+var TOK = {
+  background: ['#F7F7F3','#121612','#FFFFFF','#000000','#F8F2F8'],
+  surface: ['#FFFFFF','#1C231E','#FFFFFF','#101010','#FFF9FD'],
+  surfaceAlt: ['#EDF0EA','#27332B','#F2F2F2','#202020','#F0E5F2'],
+  textPrimary: ['#202B23','#EDF4EE','#111111','#FFFFFF','#392C40'],
+  textSecondary: ['#506054','#BAC9BD','#282828','#E8E8E8','#66556E'],
+  primary: ['#365D45','#B0D7B7','#004D2B','#A8FFBF','#654A88'],
+  onPrimary: ['#FFFFFF','#172A1D','#FFFFFF','#000000','#FFFFFF'],
+  outline: ['#78877B','#83968A','#333333','#E8E8E8','#8B7693'],
+  focus: ['#365D45','#B0D7B7','#004D2B','#A8FFBF','#654A88'],
+  'break': ['#345A87','#B2D3FF','#003C80','#96D4FF','#365C7A'],
+  warning: ['#855000','#FFD28A','#6C3500','#FFDA60','#815000'],
+  error: ['#A12C34','#FFB4B5','#850000','#FF9D9D','#A12C43'],
+  divider: ['#DCE1D9','#2F3B33','#333333','#E8E8E8','#E8D9EA']
+};
+var USE = {background: 'Screen ground', surface: 'Cards, sheets, nav', surfaceAlt: 'Tinted panels, tracks', textPrimary: 'Body and clock', textSecondary: 'Supporting text', primary: 'Primary fill, selection', onPrimary: 'Text on primary only', outline: 'Control borders (3:1)', focus: 'Focus phase label/bar', 'break': 'Break phase label/bar', warning: '5-s cue label/bar', error: 'Errors, destructive', divider: 'Proposed · decorative lines'};
+var PAIRS = [
+  ['textPrimary','background',4.5,'Body text, countdown'],
+  ['textPrimary','surface',4.5,'Card and sheet text'],
+  ['textSecondary','background',4.5,'Supporting copy'],
+  ['textSecondary','surfaceAlt',4.5,'Hints in tinted panels'],
+  ['onPrimary','primary',4.5,'Start / Resume labels'],
+  ['primary','surface',4.5,'Outlined button text, Selected'],
+  ['focus','background',3,'Phase chip (large, bold)'],
+  ['break','background',3,'Phase chip (large, bold)'],
+  ['warning','background',4.5,'"Break in 5s" label'],
+  ['warning','surfaceAlt',3,'Warning bar on track'],
+  ['error','surface',4.5,'Stop, Delete, inline errors'],
+  ['error','background',4.5,'Stop on active screen'],
+  ['outline','surface',3,'Field / switch borders'],
+  ['outline','surfaceAlt',3,'Borders on tinted panels'],
+  ['textPrimary','surfaceAlt',7,'HC target 7:1 (all themes shown)']
+];
+function lum(h){ var c = [1,3,5].map(function(i){ var v = parseInt(h.substr(i,2),16)/255; return v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); }); return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]; }
+function ratio(a,b){ var x = lum(a), y = lum(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
+class Component extends DCLogic {
+  renderVals() {
+    var fails = 0, total = 0, low = null;
+    var pairRows = PAIRS.map(function(p){
+      return {label: p[0] + ' / ' + p[1], where: p[3], min: p[2], cells: NAMES.map(function(n, i){
+        var r = ratio(TOK[p[0]][i], TOK[p[1]][i]), pass = r >= p[2];
+        if (p[2] < 7) { total++; if (!pass) fails++; if (!low || r < low.r) low = {r: r, txt: p[0] + ' / ' + p[1] + ' in ' + n}; }
+        var aaa = p[2] === 4.5 && r >= 7;
+        return {ratio: r.toFixed(2), bg: TOK[p[1]][i], fg: TOK[p[0]][i], tag: pass ? (aaa ? 'AAA' : 'Pass') : (p[2] === 7 ? 'Below 7' : 'Fail'), tagColor: pass ? '#1F6B3A' : (p[2] === 7 ? '#7A4A00' : '#A12C34')};
+      })};
+    });
+    var summary = (fails === 0 ? 'All ' + total + ' required pairs pass, so no token corrections are needed.' : fails + ' of ' + total + ' required pairs fail and need corrected tokens.') + ' Lowest: ' + (low ? low.txt + ' at ' + low.r.toFixed(2) + ':1' : '') + '. The last row shows the 7:1 high-contrast target: both HC themes meet it.';
+    var tokenRows = Object.keys(TOK).map(function(k){ return {k: k, use: USE[k], flutter: 'tokens.' + (k === 'break' ? 'breakPhase' : k), vals: TOK[k].map(function(h){ return {hex: h}; })}; });
+    var typeRows = [
+      {k: 'display.timer', size: '44px', lh: '48px', w: '600', sample: '24:59  1:05:00', spec: '64–160sp · tabular · h1.0'},
+      {k: 'title.page', size: '28px', lh: '34px', w: '600', sample: 'Ready to focus', spec: '28/34 semibold'},
+      {k: 'heading', size: '20px', lh: '26px', w: '600', sample: 'Session complete', spec: '20/26 semibold'},
+      {k: 'body', size: '16px', lh: '24px', w: '400', sample: 'Music plays only while you focus.', spec: '16/24 regular'},
+      {k: 'label', size: '14px', lh: '20px', w: '500', sample: '25 min focus · 5 min break', spec: '14/20 medium'},
+      {k: 'caption', size: '12px', lh: '18px', w: '400', sample: 'Sorted by title', spec: '12/18 · never critical status'}
+    ];
+    var spaces = [4,8,12,16,20,24,32,40,48].map(function(v){ return {v: v, px: Math.max(4, v) + 'px'}; });
+    var specs = [
+      {k: 'Radii (v0.2)', v: '8 · 12 · 16 · 20 · 24 · 28'}, {k: 'Cards / buttons', v: 'card 20 · hero 28 · pill buttons (h/2)'},
+      {k: 'Elevation: card', v: '0 1 2 /5% + 0 4 14 /5% · dark: none'}, {k: 'Elevation: raised', v: '0 2 4 /5% + 0 12 32 /10% · HC: none, 2dp outline'},
+      {k: 'Touch target', v: '≥ 48 × 48 dp (rows 56)'}, {k: 'Icons', v: '20 / 24, stroke 2'},
+      {k: 'Press feedback', v: '120 ms scale 0.97 ease-out'}, {k: 'Route / phase crossfade', v: '220 ms ease-out in, ease-in out'},
+      {k: 'Sheet', v: '260 ms (≤ 300) slide + fade'}, {k: 'Per-tick animation', v: 'none · digits never move'}
+    ];
+    var comps = [
+      {name: 'Quick start card', widget: 'Card(color: primary)', states: [{v:'ready'},{v:'pressed'},{v:'invalid config'},{v:'playlist missing'}], spec: 'The first thing on app open. Primary fill, radius 28, three faint onPrimary rings as the only decoration. Shows rhythm, total, end time, cycle markers and a pill "Start Classic · 25/5" (onPrimary fill). One tap starts the last valid config. Invalid → dashed outline button and a reason.', a11y: 'button "Start focus now: Classic, 25 minutes focus, 5 minutes break, 4 cycles, ends around 16:40".'},
+      {name: 'Preset card', widget: 'RadioListTile-like', states: [{v:'default'},{v:'pressed'},{v:'focused'},{v:'selected'}], spec: '3-up grid (1-up below 360dp or at 150%+ text). Radius 20 with a big tabular "25/5". Selected = 2dp primary border, primary title and a filled check badge, so it never relies on colour alone.', a11y: 'radio, checked; "Classic, 25 minutes focus, 5 minutes break".'},
+      {name: 'Cycle markers + session bar', widget: 'CustomPaint', states: [{v:'upcoming'},{v:'in progress (pie)'},{v:'done'},{v:'>8 → "+N"'}], spec: 'Up to 8 circles (18dp) that fill like a pie through each focus + break. Below the clock, a segmented bar shows every phase at its true length: focus = focus token, break = break token, current segment outlined, warning colour in the last 5 s.', a11y: 'Decorative; the "Cycle 2 of 4" text and the progressbar value carry the meaning.'},
+      {name: 'Stat card', widget: 'Card', states: [{v:'hero (Today)'},{v:'default'},{v:'empty'}], spec: '2-up grid. Today uses primary fill; the others are surface. Value is 26sp bold tabular; the note gives context ("+1h 20m vs last week").', a11y: 'Read as one node: "This week, 9 hours 35 minutes, up 1 hour 20 minutes on last week".'},
+      {name: 'Focus bar chart', widget: 'CustomPaint / fl_chart', states: [{v:'7 days'},{v:'12 weeks'},{v:'selected bar'},{v:'zero day'}], spec: 'Single hue: bars are a primary tint, the selected bar is solid primary with a value chip. Gridlines at 0, ½ and max (rounded to the hour). "Today" label is bold. Each bar is a 48dp-wide tap target.', a11y: 'Each bar is a button: "Wed, 3 hours 20 minutes focus"; the summary line is read first.'},
+      {name: 'Activity map', widget: 'GridView 12 × 7', states: [{v:'5 levels'},{v:'future cell'},{v:'empty install'}], spec: 'Five sequential steps from surfaceAlt to primary (0, ≤60, ≤120, ≤200, >200 min), plus a Less → More legend. HC adds a 1dp outline per cell.', a11y: 'One image node: "Focus on 52 of 84 days in the last 12 weeks".'},
+      {name: 'Floating nav bar', widget: 'NavigationBar (custom shape)', states: [{v:'selected'},{v:'unselected'},{v:'hidden in session'}], spec: 'Four destinations (Focus / Progress / Music / Settings). Inset 12dp, radius 28, raised elevation. The selected item gets a surfaceAlt pill, primary colour and a bold label.', a11y: 'aria-current page on the selected item.'},
+      {name: 'Number stepper', widget: 'Row(IconButton, TextField, IconButton)', states: [{v:'default'},{v:'focused'},{v:'at bound'},{v:'error'}], spec: 'Buttons are 48×48; at a bound they turn dashed and disabled. Numeric field 48 high, integers only. Errors show below in error text plus aria-invalid, and Start is disabled.', a11y: '"Decrease focus length", text field labelled "Focus length", error read with the field.'},
+      {name: 'Primary CTA', widget: 'FilledButton', states: [{v:'default'},{v:'pressed'},{v:'focused'},{v:'disabled + reason'},{v:'loading lock'}], spec: 'Height 56, radius 16. Locks for 600 ms on tap, so a double tap can never create two sessions. Disabled = surfaceAlt, dashed outline and a visible reason.', a11y: 'button "Start focus", described by the reason when disabled.'},
+      {name: 'Switch row', widget: 'SwitchListTile', states: [{v:'off'},{v:'on'},{v:'needs permission'},{v:'unavailable (iOS)'}], spec: 'The row subtitle states the real capability ("Off · needs one-time access"). On iOS DND shows a "How to" button, never a fake toggle.', a11y: 'switch, checked/unchecked, label equals row title.'},
+      {name: 'Phase chip', widget: 'Chip', states: [{v:'Focus'},{v:'Break'},{v:'Final break'},{v:'Complete'},{v:'Paused badge'}], spec: 'Icon + word in the phase colour on background, with a 1.5dp (HC 2dp) phase-colour border. Next phase and cycle count are always text.', a11y: 'Announced on change only.'},
+      {name: 'Countdown block', widget: 'LayoutBuilder + Text', states: [{v:'running'},{v:'warning'},{v:'paused'},{v:'H:MM:SS'}], spec: 'The warning label "Break in 5s / Focus in 5s / Complete in 5s" sits in a reserved 32dp slot, so the layout doesn\'t jump. The bar turns the warning colour. No flashing.', a11y: 'timer role, label "N minutes N seconds left in Focus"; first cue announced.'},
+      {name: 'Music row', widget: 'ListTile', states: [{v:'default'},{v:'now playing'},{v:'unavailable'},{v:'dragging'}], spec: 'At least 56 tall. Thumbnail placeholder is the title initial on surfaceAlt. An unavailable track says why in error text and stays in playlists for relinking. Overflow menu is 48×48.', a11y: '"Play Quiet Hours by The Low Tides, 4:15"; reorder via Move up / Move down buttons as well as drag.'},
+      {name: 'Mini-player', widget: 'Material in bottom bar', states: [{v:'playing'},{v:'paused'},{v:'hidden (no track / session)'}], spec: 'Two sibling targets: the open-player area and a 48dp play/pause. No swipe gestures, so nothing conflicts.', a11y: '"Open player: Morning Light", "Pause Morning Light".'},
+      {name: 'Sheet / dialog', widget: 'showModalBottomSheet / Dialog', states: [{v:'stop confirm'},{v:'complete'},{v:'recovery'},{v:'destructive'}], spec: 'The safe action is the filled primary, the destructive action is outlined in error. The stop sheet says the timer is still running. Completion replaces an open stop sheet.', a11y: 'dialog with title as label; focus trapped; back closes (except complete).'}
+    ];
+    return {themeHeads: NAMES.map(function(n){ return {name: n}; }), tokenRows: tokenRows, pairRows: pairRows, summary: summary, typeRows: typeRows, spaces: spaces, specs: specs, comps: comps};
+  }
+}
+</script>
+</body>
+</html>

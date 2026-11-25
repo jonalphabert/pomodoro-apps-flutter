@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FocusFlow states and QA</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 1440px; padding: 56px 64px; background: #FAFAF8; color: #1E2227; font-family: system-ui, Roboto, -apple-system, 'Segoe UI', sans-serif; display: flex; flex-direction: column; gap: 44px;">
+  <header style="display: flex; flex-direction: column; gap: 8px;">
+    <h1 style="margin: 0; font-size: 36px; line-height: 44px; font-weight: 650;">States, navigation and QA</h1>
+    <p style="margin: 0; font-size: 17px; line-height: 26px; color: #4A5159; max-width: 1000px;">Every state below is reachable in the interactive prototype. "How to reach" uses the in-app UI first and the grey simulation panel only where an OS event is needed.</p>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 16px;">
+    <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">Navigation and session state map</h2>
+    <div style="display: flex; flex-direction: column; gap: 18px; padding: 28px; border-radius: 16px; border: 1px solid #D5D9DE; background: #FFFFFF;">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span style="font-size: 13px; font-weight: 700; width: 140px; color: #4A5159;">Portrait shell</span>
+        <sc-for list="{{ shell }}" as="n" hint-placeholder-count="6">
+          <span style="display: flex; align-items: center; gap: 10px;"><span style="padding: 10px 14px; border-radius: 12px; border: 2px solid {{n.c}}; font-size: 14px; font-weight: 600; background: #FFFFFF;">{{n.label}}</span><span style="color: #6B737C; font-size: 14px;">{{n.arrow}}</span></span>
+        </sc-for>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span style="font-size: 13px; font-weight: 700; width: 140px; color: #4A5159;">Session (landscape)</span>
+        <sc-for list="{{ flow }}" as="n" hint-placeholder-count="7">
+          <span style="display: flex; align-items: center; gap: 10px;"><span style="padding: 10px 14px; border-radius: 12px; border: 2px solid {{n.c}}; font-size: 14px; font-weight: 600; background: #FFFFFF;">{{n.label}}</span><span style="color: #6B737C; font-size: 14px;">{{n.arrow}}</span></span>
+        </sc-for>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;">
+        <sc-for list="{{ side }}" as="s" hint-placeholder-count="4">
+          <div style="padding: 12px 14px; border-radius: 12px; background: #F3F4F6; font-size: 13px; line-height: 19px;"><b>{{s.k}}</b><br>{{s.v}}</div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 14px;">
+    <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">Screen and state inventory</h2>
+    <div style="border-radius: 14px; border: 1px solid #D5D9DE; overflow: hidden; background: #FFFFFF;">
+      <div style="display: grid; grid-template-columns: 200px 260px 1fr 1fr; background: #F0F2F4; font-size: 13px; font-weight: 700;">
+        <div style="padding: 10px 14px;">Screen</div><div style="padding: 10px 14px;">State</div><div style="padding: 10px 14px;">What the user sees</div><div style="padding: 10px 14px;">How to reach it in the prototype</div>
+      </div>
+      <sc-for list="{{ states }}" as="r" hint-placeholder-count="20">
+        <div style="display: grid; grid-template-columns: 200px 260px 1fr 1fr; border-top: 1px solid #E4E7EA; font-size: 13px; line-height: 19px;">
+          <div style="padding: 9px 14px; font-weight: 600;">{{r.s}}</div><div style="padding: 9px 14px;">{{r.st}}</div><div style="padding: 9px 14px; color: #3B4148;">{{r.see}}</div><div style="padding: 9px 14px; color: #3B4148;">{{r.how}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px;">
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">QA checklist</h2>
+      <ol style="margin: 0; padding-left: 22px; font-size: 14px; line-height: 22px; color: #2E3338; display: flex; flex-direction: column; gap: 6px;">
+        <sc-for list="{{ qa }}" as="q" hint-placeholder-count="12"><li><b>{{q.k}}</b> {{q.v}}</li></sc-for>
+      </ol>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">Simulated, not real</h2>
+        <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 22px; color: #2E3338; display: flex; flex-direction: column; gap: 6px;">
+          <sc-for list="{{ sims }}" as="m" hint-placeholder-count="8"><li>{{m.v}}</li></sc-for>
+        </ul>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <h2 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">Assumptions and deviations</h2>
+        <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 22px; color: #2E3338; display: flex; flex-direction: column; gap: 6px;">
+          <sc-for list="{{ assumptions }}" as="a" hint-placeholder-count="7"><li>{{a.v}}</li></sc-for>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    function chain(list, c) { return list.map(function(l, i){ return {label: l, c: c, arrow: i < list.length - 1 ? '→' : ''}; }); }
+    var shell = chain(['App open → Focus (Quick start)', 'Progress', 'Music: Songs / Playlists', 'Playlist detail', 'Full player (pushed)', 'Settings'], '#365D45');
+    shell[0].arrow = '⇄'; shell[1].arrow = '⇄'; shell[2].arrow = '→'; shell[3].arrow = '→'; shell[4].arrow = '·';
+    var flow = [{label: 'Start (locks snapshot)', c: '#365D45', arrow: '→'}, {label: 'Focus', c: '#365D45', arrow: '→'}, {label: 'Break in 5s', c: '#855000', arrow: '→'}, {label: 'Break', c: '#345A87', arrow: '→'}, {label: 'Focus in 5s', c: '#855000', arrow: '→ … →'}, {label: 'Final break · Complete in 5s', c: '#855000', arrow: '→'}, {label: 'Completion sheet → Setup', c: '#365D45', arrow: ''}];
+    var side = [
+      {k: 'Pause / Resume', v: 'Freezes the remaining time and music. Cues already played stay silent.'},
+      {k: 'Stop or system Back', v: 'Opens a confirm sheet while the timer keeps running. If the session completes meanwhile, the completion sheet replaces it.'},
+      {k: 'Process killed', v: 'Reopening reconciles the phase from timestamps and asks Resume / End. Music and DND stay off until you choose.'},
+      {k: 'Music ownership', v: 'Start takes over from the standalone player and saves its queue. Standalone playback never auto-resumes.'}
+    ];
+    var states = [
+      {s: 'Focus home', st: 'Quick start (app open)', see: 'Greeting + streak chip, primary Quick start card (25 + 5, 4 cycles, 120 min total / 100 min focus, end time, markers, Start), today strip linking to Progress', how: 'Open the prototype'},
+      {s: 'Focus home', st: 'Sticky Start', see: 'Pill Start button pinned above the nav once the Quick start card scrolls away', how: 'Scroll the Focus screen down'},
+      {s: 'Progress', st: 'Populated', see: 'Today (primary), This week, Streak, Active days; 7-day or 12-week bar chart with selectable bars; 12-week activity map; recent sessions', how: 'Progress tab (sample history loaded)'},
+      {s: 'Progress', st: 'Empty / cleared', see: 'Ghost map, explanation, Start button with the current rhythm', how: 'Panel: New install, or Settings → Clear history'},
+      {s: 'Progress', st: 'Live update', see: 'Today grows and a new row appears in Recent sessions', how: 'Finish or stop a session, then open Progress'},
+      {s: 'Settings', st: 'History off / clear confirm', see: 'Switch off: sessions are not saved; the stop and completion copy says so. Clear history asks first', how: 'Settings → Progress history'},
+      {s: 'Focus setup', st: 'Custom valid', see: 'Steppers + numeric fields, live totals, formula line', how: 'Choose Custom, edit the values'},
+      {s: 'Focus setup', st: 'Custom invalid', see: 'Red border, inline reason, dashed disabled Start with an explanation', how: 'Type 0, 181, 2.5 or leave a field blank'},
+      {s: 'Focus setup', st: 'Playlist selected / empty / deleted', see: 'Subtitle shows the name and count, or "starts timer-only" in error text', how: 'Focus music → pick; delete or empty that playlist in Music'},
+      {s: 'Focus setup', st: 'DND needs access / iOS', see: 'Explainer sheet with a labelled simulated grant; on iOS, "How to" Focus guidance', how: 'Tap the DND switch; switch Platform to iOS'},
+      {s: 'Active', st: 'Running focus', see: 'Huge tabular clock, Focus chip, cycle X of N, next phase, track line, Pause / Stop', how: 'Start focus'},
+      {s: 'Active', st: 'Warning (5…1 s)', see: '"Break in 5s" label, warning-coloured bar, music line reads "paused for cue", one beep per second', how: 'Panel: Jump to last 6 s'},
+      {s: 'Active', st: 'Break', see: 'Break chip and icon, music paused for break, music button disabled', how: 'Let the warning reach 0, or Advance phase'},
+      {s: 'Active', st: 'Paused', see: '"Paused" badge, Resume button, no cues', how: 'Tap Pause (works during the warning too)'},
+      {s: 'Active', st: 'Music held by user / headset', see: '"paused by you" with a Resume music button; no auto-resume at the next focus', how: 'Pause music, or Panel: Headset unplugged'},
+      {s: 'Active', st: 'Stop confirmation', see: 'Sheet / dialog; the timer is still counting behind it', how: 'Stop, or Panel: System back'},
+      {s: 'Active', st: 'Recovery after kill', see: '"Pick up where you left off?" Resume / End, with no historical cues', how: 'Panel: Kill + reopen app'},
+      {s: 'Active', st: 'Portrait fallback / large split', see: 'Stacked, scrollable layout; or clock left with a control column', how: 'Panel: Portrait fallback; Large 1100'},
+      {s: 'Completion', st: 'Session complete', see: 'Focus blocks N of N, planned vs actual elapsed (incl. paused), Return to setup', how: 'Advance phase until the final break ends'},
+      {s: 'Music', st: 'First visit / permission / loading', see: 'Explanation, labelled simulated permission card, progress', how: 'Music tab → Scan'},
+      {s: 'Music', st: 'Denied', see: 'Error card: Try again, Open settings, Import files; the timer still works', how: 'Scan → Simulate: Deny'},
+      {s: 'Music', st: 'Ready + partial', see: 'Search, sort note, banner for 2 unavailable files, rows marked unavailable', how: 'Scan → Simulate: Allow'},
+      {s: 'Music', st: 'No search results', see: '"No songs match" + Clear search', how: 'Search "zzz"'},
+      {s: 'Playlist detail', st: 'Tracks / empty / rename error / delete confirm', see: 'Drag or arrow reorder, remove, unique-name validation, non-destructive delete copy', how: 'Playlists → Deep Work or New playlist'},
+      {s: 'Full player', st: 'Playing / paused / skipped file / queue', see: 'Seek, prev (restarts if > 3 s), next, shuffle, repeat off/all/one, warning banner, queue sheet', how: 'Tap a song, then the mini-player'},
+      {s: 'Settings', st: 'Five themes, sliders, toggles, permissions, reset', see: 'Theme cards with portrait + landscape samples and a contrast note; reset confirmation', how: 'Settings tab'}
+    ];
+    var qa = [
+      {k: 'Totals.', v: 'Classic × 4 shows 120 min total and 100 min focus. Deep Focus × 3 shows 180 / 150. Custom 1/1 × 1 shows 2 / 1.'},
+      {k: 'Validation.', v: 'Focus 0 or 181, break 61, cycles 21, a blank field and "2.5" each disable Start with a reason. The stepper stops at each bound.'},
+      {k: 'Idempotent start.', v: 'Double-clicking Start creates exactly one session (log shows one "Session started").'},
+      {k: 'Journey.', v: 'Start → Jump to last 6 s → hear/see 5 cues → Break (music paused) → Jump → Focus (music resumes at saved position) → Advance through to the final break → Complete in 5s → completion sheet → Return to setup.'},
+      {k: 'Cue skip.', v: 'Jump to 6 s, wait for "Cue 5 s", then jump again: no replay. Advance phase emits no cues for the skipped phase.'},
+      {k: 'Pause in warning.', v: 'Pause at 3 s, wait, resume: the next cue is 2 s and 3 s doesn\'t repeat.'},
+      {k: 'Stop.', v: 'Stop → Keep going leaves the session intact. Stop → End returns to setup, the log shows DND released, and the standalone player is not playing.'},
+      {k: 'Completion over stop.', v: 'Open Stop in the final 6 s and wait: the completion sheet replaces it.'},
+      {k: 'Ownership.', v: 'Play a song, start a session: standalone stops and the session uses its own playlist. After completion the mini-player shows the saved track, paused.'},
+      {k: 'Playlists.', v: 'Create "deep work" (rejected as duplicate) and "Evening"; add, reorder by drag and by arrows, remove; check Focus music lists it; delete it and check setup shows "deleted".'},
+      {k: 'Quick start.', v: 'Opening the app, one tap on the card starts the shown config. Switching to Deep Focus updates the card and its end time live. With an invalid custom value the card button is disabled and says why.'},
+      {k: 'Progress.', v: 'Stop a session after a few minutes (or Advance phase): Today and Recent sessions update; with history off nothing is added. 7 days / 12 weeks switch; tapping a bar shows its value.'},
+      {k: 'Themes.', v: 'Switch all five during a running session: the timer, cue log and music position carry on.'},
+      {k: 'Accessibility.', v: 'Text 200% on 320 wide: nothing clipped, setup scrolls, Start stays reachable. Tab through every control and see a focus ring. Reduce motion removes the sheet and fade animations.'}
+    ];
+    var sims = [
+      {v: 'MediaStore scan, the Android permission dialog and the iOS document picker are buttons labelled "Simulate". Nothing reads real files.'},
+      {v: 'Do Not Disturb access and the on/off state are mock flags. No system setting is changed.'},
+      {v: 'Rotation is a resized device frame. The OS orientation lock and camera insets are approximated.'},
+      {v: 'Playback is a position counter. No audio is decoded and music volume has no audible effect.'},
+      {v: 'The cue is an original Web Audio sine tone (660 Hz, 880 Hz on the last second, about 140 ms). Haptics use navigator.vibrate only where the browser supports it.'},
+      {v: 'Process kill, headset unplug and the media key are panel buttons. Background notifications are not shown.'},
+      {v: 'Nothing persists across a page reload; state persists across routes only. The real app stores the last valid config, theme and library.'},
+      {v: 'No performance claims: 60 fps and timing accuracy must be measured on the reference Android device.'}
+    ];
+    var assumptions = [
+      {v: 'Design system: the tokens in Design_System.md. No contrast corrections were needed. One decorative "divider" token is proposed.'},
+      {v: 'The DND toggle, keep-awake toggle and Settings defaults share one value (last valid config). The PRD lists them in both places.'},
+      {v: 'During a session, a user or media-key pause of music in focus holds the music until an explicit Resume music, even across the next break → focus.'},
+      {v: 'Recovery Resume re-applies app-owned DND (an explicit user action). If the session ended while closed, the completion sheet shows instead.'},
+      {v: 'Track titles, artists and the "Evening Notes" import are fictional placeholders. The artwork is an initial tile, not an image.'},
+      {v: 'Focus music always uses repeat-all. Shuffle uses a stable seeded order per session.'},
+      {v: 'v0.2: on-device history and stats are now MVP (owner decision). Focus minutes are saved on completion or stop, counting completed focus blocks plus the partial current one; sessions under 1 minute are not saved. The PRD, Architecture and Testing docs need updating to match.'},
+      {v: 'Quick start reuses the last valid config, including its playlist. An OS app shortcut / Quick Action with the same action is specified in the handoff but can\'t be shown in a browser.'},
+      {v: 'Sample history (12 weeks) is fictional demo data, and its stats are calculated from it. "Today" uses the real clock.'}
+    ];
+    return {shell: shell, flow: flow, side: side, states: states, qa: qa, sims: sims, assumptions: assumptions};
+  }
+}
+</script>
+</body>
+</html>

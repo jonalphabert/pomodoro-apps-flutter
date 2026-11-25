@@ -1,0 +1,1677 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FocusFlow interactive prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#2f6fb3}a:hover{color:#1d4f86}
+.ff button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ff button:disabled{cursor:not-allowed}
+.ff input{font:inherit}
+.ff button{transition:transform 120ms ease-out,background-color 200ms ease-out,color 200ms ease-out,border-color 200ms ease-out,box-shadow 200ms ease-out}
+.ff button:active:not(:disabled){transform:scale(0.97)}
+.ff :focus-visible{outline:3px solid #1A73E8;outline-offset:2px}
+.ff .dev,.ff .dev *{transition-property:background-color,color,border-color,box-shadow,width,height;transition-duration:220ms}
+.ff.rm *{transition:none !important;animation:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tab{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.scroll{overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.ff input[type=range]{width:100%;height:48px;margin:0}
+.sheet-in{animation:sheetIn 260ms ease-out}
+@keyframes sheetIn{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.fade{animation:fadeIn 220ms ease-out}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.pbtn{min-height:36px;padding:6px 10px;border-radius:8px;border:1px solid #59616B;background:#353A41;color:#F1F3F5;font-size:13px}
+.pbtn[aria-pressed=true]{background:#F1F3F5;color:#1E2227;border-color:#F1F3F5;font-weight:600}
+</style>
+</helmet>
+<div class="ff {{rmClass}}" style="width: 1520px; height: 1100px; display: flex; background: #D5D8DC; font-family: system-ui, Roboto, -apple-system, 'Segoe UI', sans-serif;">
+
+<aside aria-label="Prototype controls, not part of the app" class="scroll" style="width: 360px; flex-shrink: 0; height: 1100px; background: #24282D; color: #F1F3F5; padding: 24px 20px; display: flex; flex-direction: column; gap: 18px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <div style="font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #C9CED4; font-weight: 600;">Prototype only</div>
+    <div style="font-size: 20px; font-weight: 600;">Simulation controls</div>
+    <div style="font-size: 13px; line-height: 19px; color: #C9CED4;">Outside the device frame on purpose. None of these exist in the production UI. OS features (file scan, DND, rotation, background audio) are simulated.</div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px;">
+    <div style="font-size: 13px; font-weight: 600;">Session</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <button class="pbtn" onClick="{{ jump6 }}" disabled="{{ noSession }}">Jump to last 6 s</button>
+      <button class="pbtn" onClick="{{ advance }}" disabled="{{ noSession }}">Advance phase</button>
+      <button class="pbtn" onClick="{{ sysBack }}">System back</button>
+      <button class="pbtn" onClick="{{ simKill }}" disabled="{{ noSession }}">Kill + reopen app</button>
+      <button class="pbtn" onClick="{{ simUnplug }}">Headset unplugged</button>
+      <button class="pbtn" onClick="{{ simMediaPlay }}">System media ▶︎ key</button>
+    </div>
+    <div class="tab" style="font-size: 12px; line-height: 18px; color: #C9CED4; background: #1B1E22; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px;">
+      <div>Phase: <span style="color: #F1F3F5;">{{dbg.phase}}</span></div>
+      <div>Remaining: <span style="color: #F1F3F5;">{{dbg.remaining}}</span></div>
+      <div>Cue tokens emitted (this phase): <span style="color: #F1F3F5;">{{dbg.cues}}</span></div>
+      <div>Music owner: <span style="color: #F1F3F5;">{{dbg.owner}}</span></div>
+      <div>DND owned by app: <span style="color: #F1F3F5;">{{dbg.dnd}}</span></div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <div style="font-size: 13px; font-weight: 600;">Event log</div>
+    <div class="tab" style="font-size: 12px; line-height: 18px; background: #1B1E22; border-radius: 8px; padding: 10px 12px; min-height: 120px; display: flex; flex-direction: column; gap: 2px;">
+      <sc-if value="{{ logEmpty }}" hint-placeholder-val="{{ true }}"><div style="color: #C9CED4;">Start a session to see cues and phase changes.</div></sc-if>
+      <sc-for list="{{ log }}" as="e" hint-placeholder-count="3">
+        <div><span style="color: #C9CED4;">{{e.t}}</span> {{e.msg}}</div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px;">
+    <div style="font-size: 13px; font-weight: 600;">Progress data</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <button class="pbtn" aria-pressed="{{ histSample }}" onClick="{{ loadSample }}">12 weeks of sample history</button>
+      <button class="pbtn" aria-pressed="{{ histEmpty }}" onClick="{{ loadEmpty }}">New install (empty)</button>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px;">
+    <div style="font-size: 13px; font-weight: 600;">Portrait width</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <sc-for list="{{ portOpts }}" as="o" hint-placeholder-count="3"><button class="pbtn" aria-pressed="{{o.active}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for>
+    </div>
+    <div style="font-size: 13px; font-weight: 600;">Landscape (active session)</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <sc-for list="{{ landOpts }}" as="o" hint-placeholder-count="4"><button class="pbtn" aria-pressed="{{o.active}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for>
+    </div>
+    <div style="font-size: 13px; font-weight: 600;">Active orientation</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <sc-for list="{{ orientOpts }}" as="o" hint-placeholder-count="3"><button class="pbtn" aria-pressed="{{o.active}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px;">
+    <div style="font-size: 13px; font-weight: 600;">Platform</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <sc-for list="{{ platOpts }}" as="o" hint-placeholder-count="2"><button class="pbtn" aria-pressed="{{o.active}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for>
+    </div>
+    <div style="font-size: 13px; font-weight: 600;">Text scale</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <sc-for list="{{ scaleOpts }}" as="o" hint-placeholder-count="3"><button class="pbtn" aria-pressed="{{o.active}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <button class="pbtn" aria-pressed="{{ reduceMotion }}" onClick="{{ toggleRM }}">Reduce motion</button>
+      <button class="pbtn" aria-pressed="{{ synth }}" onClick="{{ toggleSynth }}">Synthetic cue beep</button>
+    </div>
+    <div style="font-size: 12px; line-height: 17px; color: #C9CED4;">The beep is an original sine tone (Web Audio). It is only allowed after you press Start, and it follows the app's Cue sound and Cue volume settings.</div>
+  </div>
+</aside>
+
+<main style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px;">
+  <div style="font-size: 13px; color: #2E3338; display: flex; gap: 10px; align-items: center;">
+    <span style="font-weight: 600;">{{frame.label}}</span><span>·</span><span>{{tName}} theme</span><span>·</span><span>{{platLabel}}</span>
+  </div>
+
+  <div class="dev" style="position: relative; width: {{frame.w}}px; height: {{frame.h}}px; border-radius: {{frame.r}}px; border: 10px solid #101214; background: {{t.background}}; color: {{t.textPrimary}}; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.18); flex-shrink: 0;">
+    <div aria-hidden="true" style="position: absolute; z-index: 30; width: 10px; height: 10px; border-radius: 5px; background: #101214; left: {{frame.camX}}; top: {{frame.camY}};"></div>
+    <div class="sr" aria-live="polite">{{announce}}</div>
+
+    <sc-if value="{{ R.shell }}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: 20px;">
+      <div class="scroll" onScroll="{{ onScroll }}" style="flex: 1; min-height: 0; padding: 8px {{pad}}px 24px;">
+
+        <sc-if value="{{ R.setup }}" hint-placeholder-val="{{ true }}">
+        <div class="fade" style="display: flex; flex-direction: column; gap: 18px;">
+          <header style="display: flex; align-items: center; gap: 12px; padding-top: 8px;">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}}; font-weight: 500;">{{greeting}}</span>
+              <h1 style="margin: 0; font-size: {{ts.title}}; line-height: {{ts.titleLh}}; font-weight: 650;">Ready to focus?</h1>
+            </div>
+            <sc-if value="{{ today.hasStreak }}" hint-placeholder-val="{{ true }}">
+              <span aria-label="{{today.streakAria}}" style="display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 18px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}}; font-size: {{ts.label}}; font-weight: 700; color: {{t.primary}};">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22c4 0 7-3 7-7 0-3-2-5.5-3.5-7-.3 2-1.5 3-2.5 3 0-3-1-6-4-8 .4 3-1 5-2.5 6.5S4 12.5 4 15c0 4 3.5 7 8 7z"></path></svg>{{today.streak}}
+              </span>
+            </sc-if>
+          </header>
+
+          <section aria-label="Quick start" style="position: relative; overflow: hidden; border-radius: 28px; padding: 20px; background: {{t.primary}}; color: {{t.onPrimary}}; display: flex; flex-direction: column; gap: 12px; box-shadow: {{t.shadowLg}}; border: {{t.heroBorder}};">
+            <svg aria-hidden="true" width="230" height="230" viewBox="0 0 230 230" style="position: absolute; right: -70px; top: -70px; pointer-events: none;"><circle cx="115" cy="115" r="110" fill="none" stroke="{{t.onPrimary}}" stroke-opacity="0.12" stroke-width="2"></circle><circle cx="115" cy="115" r="80" fill="none" stroke="{{t.onPrimary}}" stroke-opacity="0.16" stroke-width="2"></circle><circle cx="115" cy="115" r="50" fill="{{t.onPrimary}}" fill-opacity="0.08"></circle></svg>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: relative;">
+              <span style="display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 12px; border: 1.5px solid {{t.onPrimary}}; font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; font-weight: 700; letter-spacing: 0.02em;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>Quick start</span>
+              <span style="flex: 1;"></span>
+              <span class="tab" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 500;">{{hero.ends}}</span>
+            </div>
+            <div style="display: flex; align-items: baseline; gap: 10px; position: relative; flex-wrap: wrap;">
+              <span class="tab" style="font-size: {{hero.bigPx}}; line-height: 1; font-weight: 700; letter-spacing: -0.02em;">{{hero.big}}</span>
+              <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 500;">{{hero.unit}}</span>
+            </div>
+            <div style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; position: relative;">{{hero.detail}}</div>
+            <div aria-hidden="true" style="display: flex; align-items: center; gap: 6px; position: relative;">
+              <sc-for list="{{ hero.markers }}" as="m" hint-placeholder-count="4"><span style="width: 16px; height: 16px; border-radius: 8px; border: 2px solid {{t.onPrimary}};"></span></sc-for>
+              <span style="font-size: {{ts.caption}}; font-weight: 600;">{{hero.more}}</span>
+            </div>
+            <button onClick="{{ start }}" disabled="{{ startBlocked }}" aria-label="{{hero.aria}}" style="position: relative; min-height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 10px; background: {{hero.btnBg}}; color: {{hero.btnFg}}; border: {{hero.btnBorder}}; font-size: {{ts.body}}; font-weight: 700; margin-top: 4px;">
+              <span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: {{hero.iconBg}}; color: {{hero.iconFg}};"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg></span>{{hero.cta}}
+            </button>
+          </section>
+
+          <button onClick="{{ goProgress }}" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: {{t.surface}}; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}}; text-align: left; min-height: 64px;">
+            <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: {{t.surfaceAlt}}; color: {{t.primary}};"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg></span>
+            <span style="flex: 1; display: flex; flex-direction: column;">
+              <span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 600;">{{today.title}}</span>
+              <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{today.sub}}</span>
+            </span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+          </button>
+
+          <section aria-labelledby="h-rhythm" style="display: flex; flex-direction: column; gap: 10px;">
+            <h2 id="h-rhythm" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Rhythm</h2>
+            <div role="radiogroup" aria-labelledby="h-rhythm" style="display: grid; grid-template-columns: repeat({{presetCols}}, minmax(0, 1fr)); gap: 10px;">
+              <sc-for list="{{ presets }}" as="p" hint-placeholder-count="3">
+                <button role="radio" aria-checked="{{p.selected}}" aria-label="{{p.aria}}" onClick="{{p.pick}}" style="position: relative; min-height: 104px; padding: 14px 12px; border-radius: 20px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; background: {{t.surface}}; color: {{t.textPrimary}}; border: {{p.border}}; box-shadow: {{t.shadow}};">
+                  <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600; color: {{p.titleColor}};">{{p.title}}</span>
+                  <span class="tab" style="font-size: {{p.bigPx}}; line-height: 1.1; font-weight: 700;">{{p.big}}</span>
+                  <span style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{t.textSecondary}};">{{p.sub}}</span>
+                  <sc-if value="{{p.selected}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; border-radius: 11px; background: {{t.primary}}; color: {{t.onPrimary}}; display: flex; align-items: center; justify-content: center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span></sc-if>
+                </button>
+              </sc-for>
+            </div>
+          </section>
+
+          <sc-if value="{{ isCustom }}" hint-placeholder-val="{{ false }}">
+          <section aria-label="Custom durations" style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; background: {{t.surfaceAlt}};">
+            <sc-for list="{{ customSteppers }}" as="s" hint-placeholder-count="2">
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <label for="{{s.id}}" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600;">{{s.label}}</label>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <button aria-label="Decrease {{s.label}}" onClick="{{s.dec}}" disabled="{{s.decDis}}" style="width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: {{t.surface}}; color: {{s.decFg}}; border: {{t.bw}} {{s.decStyle}} {{t.outline}};"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+                  <input id="{{s.id}}" class="tab" inputmode="numeric" value="{{s.value}}" onChange="{{s.onInput}}" aria-invalid="{{s.hasError}}" aria-describedby="{{s.id}}-hint" style="width: 88px; height: 48px; text-align: center; border-radius: 14px; font-size: {{ts.heading}}; font-weight: 700; background: {{t.surface}}; color: {{t.textPrimary}}; border: 2px solid {{s.border}};">
+                  <button aria-label="Increase {{s.label}}" onClick="{{s.inc}}" disabled="{{s.incDis}}" style="width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: {{t.surface}}; color: {{s.incFg}}; border: {{t.bw}} {{s.incStyle}} {{t.outline}};"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+                  <span style="font-size: {{ts.label}}; color: {{t.textSecondary}};">{{s.unit}}</span>
+                </div>
+                <div id="{{s.id}}-hint" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{s.hintColor}}; font-weight: {{s.hintWeight}};">{{s.hint}}</div>
+              </div>
+            </sc-for>
+          </section>
+          </sc-if>
+
+          <section aria-label="Cycles" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}};">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <label for="{{rep.id}}" style="flex: 1; min-width: 120px; display: flex; flex-direction: column;">
+                <span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 600;">Cycles</span>
+                <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">1 cycle = focus + break</span>
+              </label>
+              <button aria-label="Decrease cycles" onClick="{{rep.dec}}" disabled="{{rep.decDis}}" style="width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: {{t.surface}}; color: {{rep.decFg}}; border: {{t.bw}} {{rep.decStyle}} {{t.outline}};"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+              <input id="{{rep.id}}" class="tab" inputmode="numeric" value="{{rep.value}}" onChange="{{rep.onInput}}" aria-invalid="{{rep.hasError}}" aria-describedby="rep-hint" style="width: 60px; height: 48px; text-align: center; border-radius: 14px; font-size: {{ts.heading}}; font-weight: 700; background: {{t.surface}}; color: {{t.textPrimary}}; border: 2px solid {{rep.border}};">
+              <button aria-label="Increase cycles" onClick="{{rep.inc}}" disabled="{{rep.incDis}}" style="width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: {{t.surface}}; color: {{rep.incFg}}; border: {{t.bw}} {{rep.incStyle}} {{t.outline}};"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+            </div>
+            <div aria-hidden="true" style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+              <sc-for list="{{ cyclePreview }}" as="cp" hint-placeholder-count="4">
+                <span style="display: flex; gap: 2px;"><span style="width: {{cp.fw}}px; height: 8px; border-radius: 4px; background: {{t.focus}};"></span><span style="width: {{cp.bw}}px; height: 8px; border-radius: 4px; background: {{t.brk}};"></span></span>
+              </sc-for>
+            </div>
+            <div id="rep-hint" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{rep.hintColor}}; font-weight: {{rep.hintWeight}};">{{rep.hint}}</div>
+          </section>
+
+          <section aria-label="Session options" style="display: flex; flex-direction: column; border-radius: 20px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}}; overflow: hidden;">
+            <button onClick="{{ openPlaylistSheet }}" aria-label="Focus music: {{plSel.value}}. Change" style="min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: transparent; color: {{t.textPrimary}}; border: 0; text-align: left;">
+              <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: {{t.surfaceAlt}}; color: {{t.primary}};"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg></span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 500;">Focus music</span>
+                <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{plSel.color}};">{{plSel.value}}</span>
+              </span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+            </button>
+            <sc-if value="{{ plSel.hasList }}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 68px; border-top: 1px solid {{t.divider}};">
+                <span style="flex: 1; font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">Shuffle focus music</span>
+                <button role="switch" aria-checked="{{ shuffle }}" aria-label="Shuffle focus music" onClick="{{ toggleShuffle }}" style="width: 52px; height: 32px; flex-shrink: 0; border-radius: 16px; padding: 0; position: relative; border: 2px solid {{sw.shuffleC}}; background: {{sw.shuffleBg}};"><span aria-hidden="true" style="position: absolute; top: 4px; left: {{sw.shuffleL}}; width: 20px; height: 20px; border-radius: 10px; background: {{sw.shuffleK}}; transition: left 150ms ease-out;"></span></button>
+              </div>
+            </sc-if>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid {{t.divider}};">
+              <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: {{t.surfaceAlt}}; color: {{t.primary}};"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 500;">Do Not Disturb</span>
+                <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{dndStatus}}</span>
+              </span>
+              <sc-if value="{{ isAndroid }}" hint-placeholder-val="{{ true }}">
+                <button role="switch" aria-checked="{{ dnd }}" aria-label="Do Not Disturb during session" onClick="{{ toggleDnd }}" style="width: 52px; height: 32px; flex-shrink: 0; border-radius: 16px; padding: 0; position: relative; border: 2px solid {{sw.dndC}}; background: {{sw.dndBg}};"><span aria-hidden="true" style="position: absolute; top: 4px; left: {{sw.dndL}}; width: 20px; height: 20px; border-radius: 10px; background: {{sw.dndK}}; transition: left 150ms ease-out;"></span></button>
+              </sc-if>
+              <sc-if value="{{ isIOS }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ openDndInfo }}" style="min-height: 48px; padding: 0 14px; border-radius: 24px; background: transparent; color: {{t.primary}}; border: {{t.bw}} solid {{t.outline}}; font-size: {{ts.label}}; font-weight: 600;">How to</button>
+              </sc-if>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid {{t.divider}};">
+              <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: {{t.surfaceAlt}}; color: {{t.primary}};"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 500;">Keep screen awake</span>
+                <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{awakeStatus}}</span>
+              </span>
+              <button role="switch" aria-checked="{{ awake }}" aria-label="Keep screen awake during session" onClick="{{ toggleAwake }}" style="width: 52px; height: 32px; flex-shrink: 0; border-radius: 16px; padding: 0; position: relative; border: 2px solid {{sw.awakeC}}; background: {{sw.awakeBg}};"><span aria-hidden="true" style="position: absolute; top: 4px; left: {{sw.awakeL}}; width: 20px; height: 20px; border-radius: 10px; background: {{sw.awakeK}}; transition: left 150ms ease-out;"></span></button>
+            </div>
+          </section>
+        </div>
+        </sc-if>
+
+        <sc-if value="{{ R.progress }}" hint-placeholder-val="{{ false }}">
+        <div class="fade" style="display: flex; flex-direction: column; gap: 18px;">
+          <header style="display: flex; align-items: center; gap: 12px; padding-top: 8px; flex-wrap: wrap;">
+            <h1 style="margin: 0; flex: 1; font-size: {{ts.title}}; line-height: {{ts.titleLh}}; font-weight: 650;">Progress</h1>
+            <span style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{t.textSecondary}}; display: flex; align-items: center; gap: 4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>On this device only</span>
+          </header>
+
+          <sc-if value="{{ prog.empty }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 24px 20px; border-radius: 24px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}}; display: flex; flex-direction: column; gap: 12px; align-items: flex-start;">
+              <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(7, 14px); gap: 4px;">
+                <sc-for list="{{ prog.ghost }}" as="g" hint-placeholder-count="21"><span style="width: 14px; height: 14px; border-radius: 4px; background: {{g.c}};"></span></sc-for>
+              </div>
+              <h2 style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Your focus map starts here</h2>
+              <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">Finish or stop a session and the minutes you focused show up as daily totals, a weekly chart and a 12-week map. Nothing leaves your phone.</p>
+              <button onClick="{{ start }}" disabled="{{ startBlocked }}" style="min-height: 52px; padding: 0 20px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 700; font-size: {{ts.body}}; display: flex; align-items: center; gap: 8px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg>Start {{hero.short}}</button>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ prog.has }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 18px;">
+            <div style="display: grid; grid-template-columns: repeat({{prog.cols}}, minmax(0, 1fr)); gap: 10px;">
+              <sc-for list="{{ prog.stats }}" as="st" hint-placeholder-count="4">
+                <div style="padding: 14px; border-radius: 20px; background: {{st.bg}}; color: {{st.fg}}; border: {{st.border}}; box-shadow: {{t.shadow}}; display: flex; flex-direction: column; gap: 2px;">
+                  <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600; color: {{st.sub}};">{{st.label}}</span>
+                  <span class="tab" style="font-size: {{st.px}}; line-height: 1.15; font-weight: 700;">{{st.value}}</span>
+                  <span style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{st.sub}};">{{st.note}}</span>
+                </div>
+              </sc-for>
+            </div>
+
+            <section aria-labelledby="h-chart" style="padding: 16px; border-radius: 24px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}}; display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <h2 id="h-chart" style="margin: 0; flex: 1; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Focus minutes</h2>
+                <div role="tablist" aria-label="Chart range" style="display: flex; gap: 2px; padding: 3px; border-radius: 20px; background: {{t.surfaceAlt}};">
+                  <sc-for list="{{ prog.ranges }}" as="rg" hint-placeholder-count="2"><button role="tab" aria-selected="{{rg.active}}" onClick="{{rg.pick}}" style="min-height: 36px; padding: 0 12px; border-radius: 17px; border: {{rg.border}}; background: {{rg.bg}}; color: {{rg.fg}}; font-size: {{ts.caption}}; font-weight: 700;">{{rg.label}}</button></sc-for>
+                </div>
+              </div>
+              <div class="tab" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{prog.chartSummary}}</div>
+              <div style="position: relative; height: 176px; display: flex; gap: 6px;">
+                <div aria-hidden="true" class="tab" style="display: flex; flex-direction: column; justify-content: space-between; height: 150px; font-size: 10px; color: {{t.textSecondary}}; width: 26px; text-align: right;">
+                  <span>{{prog.axisTop}}</span><span>{{prog.axisMid}}</span><span>0</span>
+                </div>
+                <div style="flex: 1; position: relative; height: 176px;">
+                  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 6px; border-top: 1px dashed {{t.divider}};"></div>
+                  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 78px; border-top: 1px dashed {{t.divider}};"></div>
+                  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 150px; border-top: 1px solid {{t.outline}};"></div>
+                  <div style="position: absolute; inset: 0; display: flex; align-items: flex-start; gap: {{prog.barGap}}px;">
+                    <sc-for list="{{ prog.bars }}" as="b" hint-placeholder-count="7">
+                      <button onClick="{{b.pick}}" aria-label="{{b.aria}}" aria-pressed="{{b.sel}}" style="flex: 1; min-width: 0; height: 176px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; color: {{t.textSecondary}};">
+                        <span style="height: 150px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative;">
+                          <sc-if value="{{b.sel}}" hint-placeholder-val="{{ false }}"><span class="tab" style="position: absolute; bottom: {{b.tipBottom}}px; padding: 2px 8px; border-radius: 10px; background: {{t.textPrimary}}; color: {{t.background}}; font-size: 11px; font-weight: 700; white-space: nowrap;">{{b.val}}</span></sc-if>
+                          <span style="width: {{b.w}}; max-width: 30px; height: {{b.h}}px; min-height: 3px; border-radius: 8px 8px 3px 3px; background: {{b.c}}; border: {{b.border}};"></span>
+                        </span>
+                        <span style="font-size: 11px; line-height: 26px; font-weight: {{b.lw}}; color: {{b.lc}}; white-space: nowrap;">{{b.label}}</span>
+                      </button>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section aria-labelledby="h-map" style="padding: 16px; border-radius: 24px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}}; display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; align-items: baseline; gap: 8px;">
+                <h2 id="h-map" style="margin: 0; flex: 1; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Activity map</h2>
+                <span style="font-size: {{ts.caption}}; color: {{t.textSecondary}};">Last 12 weeks</span>
+              </div>
+              <div role="img" aria-label="{{prog.mapAria}}" style="display: flex; gap: 6px;">
+                <div aria-hidden="true" style="display: grid; grid-template-rows: 14px repeat(7, minmax(0, 1fr)); gap: 3px; font-size: 10px; color: {{t.textSecondary}};">
+                  <span></span><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span>S</span>
+                </div>
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 3px;">
+                  <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; height: 14px; font-size: 10px; color: {{t.textSecondary}};">
+                    <sc-for list="{{ prog.months }}" as="mo" hint-placeholder-count="12"><span style="white-space: nowrap;">{{mo.l}}</span></sc-for>
+                  </div>
+                  <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 3px;">
+                    <sc-for list="{{ prog.cells }}" as="cl" hint-placeholder-count="84"><span style="aspect-ratio: 1 / 1; border-radius: 4px; background: {{cl.c}}; border: {{cl.border}};"></span></sc-for>
+                  </div>
+                </div>
+              </div>
+              <div aria-hidden="true" style="display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 11px; color: {{t.textSecondary}};">
+                <span style="margin-right: 4px;">Less</span>
+                <sc-for list="{{ prog.legend }}" as="lg" hint-placeholder-count="5"><span style="width: 12px; height: 12px; border-radius: 3px; background: {{lg.c}}; border: {{lg.border}};"></span></sc-for>
+                <span style="margin-left: 4px;">More</span>
+              </div>
+            </section>
+
+            <section aria-labelledby="h-recent" style="display: flex; flex-direction: column; gap: 8px;">
+              <h2 id="h-recent" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Recent sessions</h2>
+              <sc-for list="{{ prog.recent }}" as="rs" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}};">
+                  <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: {{t.surfaceAlt}}; color: {{rs.iconC}};">
+                    <sc-if value="{{rs.done}}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></sc-if>
+                    <sc-if value="{{rs.stopped}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></sc-if>
+                  </span>
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                    <span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 600;">{{rs.label}}</span>
+                    <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{rs.when}} · {{rs.status}}</span>
+                  </span>
+                  <span class="tab" style="font-size: {{ts.body}}; font-weight: 700;">{{rs.min}}</span>
+                </div>
+              </sc-for>
+            </section>
+          </div>
+          </sc-if>
+        </div>
+        </sc-if>
+
+        <sc-if value="{{ R.music }}" hint-placeholder-val="{{ false }}">
+        <div class="fade" style="display: flex; flex-direction: column; gap: 16px;">
+          <header style="display: flex; align-items: center; gap: 8px; padding-top: 8px; flex-wrap: wrap;">
+            <h1 style="margin: 0; flex: 1; font-size: {{ts.title}}; line-height: {{ts.titleLh}}; font-weight: 650;">Music</h1>
+            <sc-if value="{{ lib.ready }}" hint-placeholder-val="{{ false }}">
+              <button onClick="{{ rescan }}" style="min-height: 44px; padding: 0 14px; border-radius: 22px; background: transparent; color: {{t.primary}}; border: {{t.bw}} solid {{t.outline}}; font-size: {{ts.label}}; font-weight: 600;">Refresh</button>
+              <button onClick="{{ importFiles }}" style="min-height: 44px; padding: 0 14px; border-radius: 22px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-size: {{ts.label}}; font-weight: 600;">Import</button>
+            </sc-if>
+          </header>
+
+          <sc-if value="{{ lib.intro }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 20px; border-radius: 24px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}}; display: flex; flex-direction: column; gap: 12px;">
+              <span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: {{t.surfaceAlt}}; color: {{t.primary}};"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg></span>
+              <h2 style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Use music you already own</h2>
+              <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">{{lib.introCopy}}</p>
+              <button onClick="{{ askScan }}" style="min-height: 52px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-size: {{ts.body}}; font-weight: 700;">{{lib.scanLabel}}</button>
+              <button onClick="{{ importFiles }}" style="min-height: 52px; border-radius: 26px; background: transparent; color: {{t.primary}}; border: {{t.bw}} solid {{t.outline}}; font-size: {{ts.body}}; font-weight: 600;">Import MP3 files</button>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ lib.asking }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 20px; border-radius: 24px; background: {{t.surface}}; border: 2px dashed {{t.outline}}; display: flex; flex-direction: column; gap: 12px;">
+              <div style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: {{t.warning}};">Simulated permission step</div>
+              <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">On a real phone Android shows its own "Allow access to music and audio?" dialog here. This prototype cannot open it, so choose an outcome.</p>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button onClick="{{ allowScan }}" style="flex: 1; min-width: 120px; min-height: 48px; border-radius: 24px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 600; font-size: {{ts.label}};">Simulate: Allow</button>
+                <button onClick="{{ denyScan }}" style="flex: 1; min-width: 120px; min-height: 48px; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Simulate: Deny</button>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ lib.loading }}" hint-placeholder-val="{{ false }}">
+            <div role="status" style="padding: 20px; border-radius: 24px; background: {{t.surface}}; display: flex; flex-direction: column; gap: 12px;">
+              <div style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 500;">Looking for MP3s on this phone…</div>
+              <div style="height: 6px; border-radius: 3px; background: {{t.surfaceAlt}}; overflow: hidden;"><div style="height: 6px; width: {{lib.progress}}; background: {{t.primary}};"></div></div>
+              <div style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">Reading the system media index, including SD cards. Folders are not crawled.</div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ lib.denied }}" hint-placeholder-val="{{ false }}">
+            <div role="status" style="padding: 20px; border-radius: 24px; background: {{t.surface}}; border: 2px solid {{t.error}}; display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; gap: 10px; align-items: center; color: {{t.error}};">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+                <h2 style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Music access is off</h2>
+              </div>
+              <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">The timer still works without music. You can try again, allow access in system settings, or import single files.</p>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button onClick="{{ askScan }}" style="flex: 1; min-width: 110px; min-height: 48px; border-radius: 24px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 600; font-size: {{ts.label}};">Try again</button>
+                <button onClick="{{ openSettingsSim }}" style="flex: 1; min-width: 110px; min-height: 48px; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Open settings</button>
+                <button onClick="{{ importFiles }}" style="flex: 1; min-width: 110px; min-height: 48px; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Import files</button>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ lib.showList }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <div role="tablist" aria-label="Library" style="display: flex; gap: 4px; padding: 4px; border-radius: 24px; background: {{t.surfaceAlt}};">
+                <sc-for list="{{ libTabs }}" as="lt" hint-placeholder-count="2">
+                  <button role="tab" aria-selected="{{lt.active}}" onClick="{{lt.pick}}" style="flex: 1; min-height: 44px; border-radius: 20px; border: {{lt.border}}; background: {{lt.bg}}; color: {{t.textPrimary}}; font-weight: {{lt.weight}}; font-size: {{ts.label}}; box-shadow: {{lt.shadow}};">{{lt.label}}</button>
+                </sc-for>
+              </div>
+
+              <sc-if value="{{ lib.songsTab }}" hint-placeholder-val="{{ true }}">
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                  <div style="display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 24px; background: {{t.surface}}; border: {{t.bw}} solid {{t.outline}};">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.textSecondary}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>
+                    <label for="lib-search" class="sr">Search songs</label>
+                    <input id="lib-search" value="{{ search }}" onChange="{{ onSearch }}" placeholder="Search title or artist" style="flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; color: {{t.textPrimary}}; font-size: {{ts.body}}; outline-offset: 0;">
+                    <sc-if value="{{ hasSearch }}" hint-placeholder-val="{{ false }}"><button aria-label="Clear search" onClick="{{ clearSearch }}" style="width: 40px; height: 40px; border: 0; background: transparent; color: {{t.textSecondary}}; display: flex; align-items: center; justify-content: center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button></sc-if>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{t.textSecondary}};"><span>{{lib.countLabel}}</span><span>Sorted by title</span></div>
+                  <sc-if value="{{ lib.partial }}" hint-placeholder-val="{{ false }}">
+                    <div role="status" style="display: flex; gap: 10px; padding: 12px; border-radius: 16px; background: {{t.surfaceAlt}}; border: {{t.bw}} solid {{t.warning}}; font-size: {{ts.label}}; line-height: {{ts.labelLh}};">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.warning}}" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink: 0;"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+                      <span>{{lib.partialCopy}}</span>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ lib.noResults }}" hint-placeholder-val="{{ false }}">
+                    <div style="padding: 24px 12px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center;">
+                      <div style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">No songs match “{{search}}”.</div>
+                      <button onClick="{{ clearSearch }}" style="min-height: 48px; padding: 0 16px; border-radius: 24px; background: transparent; color: {{t.primary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Clear search</button>
+                    </div>
+                  </sc-if>
+                  <ul aria-label="Songs" style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px;">
+                    <sc-for list="{{ songRows }}" as="r" hint-placeholder-count="6">
+                      <li style="display: flex; align-items: center; gap: 4px; border-radius: 16px; background: {{r.bg}};">
+                        <button onClick="{{r.play}}" aria-label="{{r.aria}}" style="flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 6px 8px; border: 0; background: transparent; color: {{t.textPrimary}}; text-align: left;">
+                          <span aria-hidden="true" style="width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: {{r.tileBg}}; color: {{r.tileFg}}; font-weight: 700; font-size: 17px;">{{r.initial}}</span>
+                          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                            <span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: {{r.titleColor}};">{{r.title}}</span>
+                            <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{r.subColor}}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{r.sub}}</span>
+                          </span>
+                        </button>
+                        <button aria-label="More actions for {{r.title}}" onClick="{{r.more}}" style="width: 48px; height: 48px; flex-shrink: 0; border: 0; border-radius: 24px; background: transparent; color: {{t.textSecondary}}; display: flex; align-items: center; justify-content: center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button>
+                      </li>
+                    </sc-for>
+                  </ul>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ lib.playlistsTab }}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                  <button onClick="{{ openNewPlaylist }}" style="min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 18px; background: transparent; color: {{t.primary}}; border: {{t.bw}} dashed {{t.outline}}; font-size: {{ts.body}}; font-weight: 600; text-align: left;">
+                    <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: {{t.surfaceAlt}};"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>New playlist
+                  </button>
+                  <sc-for list="{{ plRows }}" as="pl" hint-placeholder-count="2">
+                    <button onClick="{{pl.open}}" aria-label="{{pl.aria}}" style="min-height: 72px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 20px; background: {{t.surface}}; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}}; text-align: left;">
+                      <span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 16px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 6px; background: {{t.surfaceAlt}};">
+                        <sc-for list="{{pl.tiles}}" as="tl" hint-placeholder-count="4"><span style="border-radius: 4px; background: {{tl.c}};"></span></sc-for>
+                      </span>
+                      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                        <span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 600;">{{pl.name}}</span>
+                        <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{pl.sub}}</span>
+                      </span>
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+        </div>
+        </sc-if>
+
+        <sc-if value="{{ R.playlist }}" hint-placeholder-val="{{ false }}">
+        <div class="fade" style="display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; align-items: center; gap: 4px; margin-left: -8px;">
+            <button aria-label="Back to Music" onClick="{{ backToMusic }}" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; display: flex; align-items: center; justify-content: center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+            <span style="font-size: {{ts.label}}; color: {{t.textSecondary}};">Playlists</span>
+          </div>
+          <sc-if value="{{ pd.notRenaming }}" hint-placeholder-val="{{ true }}">
+            <header style="display: flex; flex-direction: column; gap: 4px;">
+              <h1 style="margin: 0; font-size: {{ts.title}}; line-height: {{ts.titleLh}}; font-weight: 650; overflow-wrap: anywhere;">{{pd.name}}</h1>
+              <div class="tab" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{pd.meta}}</div>
+            </header>
+          </sc-if>
+          <sc-if value="{{ pd.renaming }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <label for="rename-pl" style="font-size: {{ts.label}}; font-weight: 600;">Playlist name</label>
+              <input id="rename-pl" value="{{ renameVal }}" onChange="{{ onRename }}" maxlength="80" aria-invalid="{{pd.renameBad}}" aria-describedby="rename-hint" style="height: 48px; padding: 0 14px; border-radius: 14px; background: {{t.surface}}; color: {{t.textPrimary}}; border: 2px solid {{pd.renameBorder}}; font-size: {{ts.body}};">
+              <div id="rename-hint" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{pd.renameHintColor}};">{{pd.renameHint}}</div>
+              <div style="display: flex; gap: 8px;">
+                <button onClick="{{ saveRename }}" disabled="{{pd.renameBad}}" style="flex: 1; min-height: 48px; border-radius: 24px; border: {{pd.saveBorder}}; background: {{pd.saveBg}}; color: {{pd.saveFg}}; font-weight: 600; font-size: {{ts.label}};">Save name</button>
+                <button onClick="{{ cancelRename }}" style="flex: 1; min-height: 48px; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Cancel</button>
+              </div>
+            </div>
+          </sc-if>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button onClick="{{ playPlaylist }}" disabled="{{pd.empty}}" style="flex: 2; min-width: 140px; min-height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; border: {{pd.playBorder}}; background: {{pd.playBg}}; color: {{pd.playFg}}; font-weight: 700; font-size: {{ts.body}};"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg>{{pd.playLabel}}</button>
+            <button onClick="{{ openAddTracks }}" style="flex: 1; min-width: 100px; min-height: 52px; border-radius: 26px; background: transparent; color: {{t.primary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Add tracks</button>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button onClick="{{ startRename }}" style="min-height: 44px; padding: 0 14px; border-radius: 22px; display: flex; align-items: center; gap: 6px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-size: {{ts.label}}; font-weight: 500;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>Rename</button>
+            <button onClick="{{ askDeletePlaylist }}" style="min-height: 44px; padding: 0 14px; border-radius: 22px; display: flex; align-items: center; gap: 6px; background: transparent; color: {{t.error}}; border: {{t.bw}} solid {{t.error}}; font-size: {{ts.label}}; font-weight: 500;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"></path></svg>Delete playlist</button>
+          </div>
+          <sc-if value="{{ pd.empty }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 24px 16px; border-radius: 20px; background: {{t.surfaceAlt}}; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center;">
+              <div style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 600;">This playlist is empty</div>
+              <div style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">Add songs from your library. Empty playlists can't be used for focus music.</div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ pd.hasTracks }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{t.textSecondary}};">Drag the handle or use the arrow buttons to reorder.</div>
+          </sc-if>
+          <ol aria-label="Tracks in {{pd.name}}" style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;">
+            <sc-for list="{{ pdRows }}" as="r" hint-placeholder-count="4">
+              <li draggable="true" onDragStart="{{r.dragStart}}" onDragOver="{{r.dragOver}}" onDrop="{{r.drop}}" onDragEnd="{{r.dragEnd}}" style="display: flex; align-items: center; gap: 2px; min-height: 60px; padding: 4px 2px; border-radius: 16px; background: {{r.bg}}; border: {{t.bw}} {{r.borderStyle}} {{r.borderColor}};">
+                <span aria-hidden="true" title="Drag to reorder" style="width: 28px; height: 48px; display: flex; align-items: center; justify-content: center; color: {{t.textSecondary}}; cursor: grab;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"></path></svg></span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                  <span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: {{r.titleColor}};">{{r.pos}}. {{r.title}}</span>
+                  <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{r.subColor}}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{r.sub}}</span>
+                </span>
+                <button aria-label="Move {{r.title}} up" onClick="{{r.up}}" disabled="{{r.upDis}}" style="width: 44px; height: 48px; border: 0; border-radius: 22px; background: transparent; color: {{r.upFg}}; display: flex; align-items: center; justify-content: center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+                <button aria-label="Move {{r.title}} down" onClick="{{r.down}}" disabled="{{r.downDis}}" style="width: 44px; height: 48px; border: 0; border-radius: 22px; background: transparent; color: {{r.downFg}}; display: flex; align-items: center; justify-content: center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"></path></svg></button>
+                <button aria-label="Remove {{r.title}} from playlist" onClick="{{r.remove}}" style="width: 44px; height: 48px; border: 0; border-radius: 22px; background: transparent; color: {{t.error}}; display: flex; align-items: center; justify-content: center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
+              </li>
+            </sc-for>
+          </ol>
+        </div>
+        </sc-if>
+
+        <sc-if value="{{ R.settings }}" hint-placeholder-val="{{ false }}">
+        <div class="fade" style="display: flex; flex-direction: column; gap: 20px;">
+          <h1 style="margin: 0; padding-top: 8px; font-size: {{ts.title}}; line-height: {{ts.titleLh}}; font-weight: 650;">Settings</h1>
+
+          <section aria-labelledby="h-theme" style="display: flex; flex-direction: column; gap: 10px;">
+            <h2 id="h-theme" style="margin: 0; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600; color: {{t.textSecondary}};">Theme</h2>
+            <div role="radiogroup" aria-labelledby="h-theme" style="display: grid; grid-template-columns: repeat({{themeCols}}, minmax(0, 1fr)); gap: 10px;">
+              <sc-for list="{{ themeCards }}" as="tc" hint-placeholder-count="5">
+                <button role="radio" aria-checked="{{tc.selected}}" aria-label="{{tc.aria}}" onClick="{{tc.pick}}" style="padding: 10px; border-radius: 20px; background: {{t.surface}}; color: {{t.textPrimary}}; border: {{tc.border}}; box-shadow: {{t.shadow}}; display: flex; flex-direction: column; gap: 8px; text-align: left;">
+                  <span aria-hidden="true" style="display: flex; gap: 6px; align-items: flex-end;">
+                    <span style="width: 36px; height: 62px; border-radius: 8px; background: {{tc.c.background}}; border: 1px solid {{tc.c.outline}}; padding: 5px 4px; display: flex; flex-direction: column; gap: 3px;">
+                      <span style="height: 4px; width: 70%; border-radius: 2px; background: {{tc.c.textPrimary}};"></span>
+                      <span style="height: 18px; border-radius: 4px; background: {{tc.c.primary}};"></span>
+                      <span style="height: 8px; border-radius: 3px; background: {{tc.c.surface}}; border: 1px solid {{tc.c.outline}};"></span>
+                      <span style="flex: 1;"></span>
+                      <span style="height: 6px; border-radius: 3px; background: {{tc.c.surface}}; border: 1px solid {{tc.c.outline}};"></span>
+                    </span>
+                    <span class="tab" style="flex: 1; height: 42px; border-radius: 8px; background: {{tc.c.background}}; border: 1px solid {{tc.c.outline}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;">
+                      <span style="font-size: 13px; font-weight: 700; color: {{tc.c.textPrimary}}; line-height: 13px;">24:10</span>
+                      <span style="height: 3px; width: 70%; border-radius: 2px; background: {{tc.c.surfaceAlt}}; display: flex;"><span style="width: 40%; background: {{tc.c.focus}}; border-radius: 2px;"></span></span>
+                    </span>
+                  </span>
+                  <span style="display: flex; align-items: center; gap: 6px; min-height: 24px;">
+                    <span style="flex: 1; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600;">{{tc.name}}</span>
+                    <sc-if value="{{tc.selected}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 10px; background: {{t.primary}}; color: {{t.onPrimary}}; display: flex; align-items: center; justify-content: center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span></sc-if>
+                  </span>
+                  <span style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{t.textSecondary}};">{{tc.contrast}}</span>
+                </button>
+              </sc-for>
+            </div>
+          </section>
+
+          <section aria-labelledby="h-sound" style="display: flex; flex-direction: column; border-radius: 20px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}};">
+            <h2 id="h-sound" style="margin: 0; padding: 14px 16px 4px; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600; color: {{t.textSecondary}};">Sound and cues</h2>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 8px 16px;">
+              <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">Countdown cue</span><span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">Short tone at 5, 4, 3, 2, 1 s. Visual cue always shows.</span></span>
+              <button role="switch" aria-checked="{{ cueOn }}" aria-label="Countdown cue sound" onClick="{{ toggleCue }}" style="width: 52px; height: 32px; flex-shrink: 0; border-radius: 16px; padding: 0; position: relative; border: 2px solid {{sw.cueC}}; background: {{sw.cueBg}};"><span aria-hidden="true" style="position: absolute; top: 4px; left: {{sw.cueL}}; width: 20px; height: 20px; border-radius: 10px; background: {{sw.cueK}}; transition: left 150ms ease-out;"></span></button>
+            </div>
+            <div style="padding: 4px 16px; display: flex; flex-direction: column;">
+              <label for="cue-vol" style="display: flex; justify-content: space-between; font-size: {{ts.body}}; line-height: {{ts.bodyLh}};"><span>Cue volume</span><span class="tab" style="color: {{t.textSecondary}};">{{cueVol}}%</span></label>
+              <input id="cue-vol" type="range" min="0" max="100" step="5" value="{{ cueVol }}" onChange="{{ onCueVol }}" style="accent-color: {{t.primary}};">
+            </div>
+            <div style="padding: 4px 16px; display: flex; flex-direction: column;">
+              <label for="music-vol" style="display: flex; justify-content: space-between; font-size: {{ts.body}}; line-height: {{ts.bodyLh}};"><span>Music volume</span><span class="tab" style="color: {{t.textSecondary}};">{{musicVol}}%</span></label>
+              <input id="music-vol" type="range" min="0" max="100" step="5" value="{{ musicVol }}" onChange="{{ onMusicVol }}" style="accent-color: {{t.primary}};">
+            </div>
+            <div style="padding: 0 16px 8px; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">Both follow system volume. If the phone is muted, cues may be silent.</div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 8px 16px 14px; border-top: 1px solid {{t.divider}};">
+              <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">Vibrate with cues</span><span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">Optional. Only where the device supports it.</span></span>
+              <button role="switch" aria-checked="{{ haptic }}" aria-label="Vibrate with cues" onClick="{{ toggleHaptic }}" style="width: 52px; height: 32px; flex-shrink: 0; border-radius: 16px; padding: 0; position: relative; border: 2px solid {{sw.hapticC}}; background: {{sw.hapticBg}};"><span aria-hidden="true" style="position: absolute; top: 4px; left: {{sw.hapticL}}; width: 20px; height: 20px; border-radius: 10px; background: {{sw.hapticK}}; transition: left 150ms ease-out;"></span></button>
+            </div>
+          </section>
+
+          <section aria-labelledby="h-sess" style="display: flex; flex-direction: column; border-radius: 20px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}};">
+            <h2 id="h-sess" style="margin: 0; padding: 14px 16px 4px; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600; color: {{t.textSecondary}};">During a session</h2>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 8px 16px;">
+              <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">Keep screen awake</span><span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">On by default. Released when the session ends.</span></span>
+              <button role="switch" aria-checked="{{ awake }}" aria-label="Keep screen awake" onClick="{{ toggleAwake }}" style="width: 52px; height: 32px; flex-shrink: 0; border-radius: 16px; padding: 0; position: relative; border: 2px solid {{sw.awakeC}}; background: {{sw.awakeBg}};"><span aria-hidden="true" style="position: absolute; top: 4px; left: {{sw.awakeL}}; width: 20px; height: 20px; border-radius: 10px; background: {{sw.awakeK}}; transition: left 150ms ease-out;"></span></button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 8px 16px 14px; border-top: 1px solid {{t.divider}};">
+              <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">Do Not Disturb</span><span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{dndStatus}}</span></span>
+              <sc-if value="{{ isAndroid }}" hint-placeholder-val="{{ true }}">
+                <button role="switch" aria-checked="{{ dnd }}" aria-label="Do Not Disturb during session" onClick="{{ toggleDnd }}" style="width: 52px; height: 32px; flex-shrink: 0; border-radius: 16px; padding: 0; position: relative; border: 2px solid {{sw.dndC}}; background: {{sw.dndBg}};"><span aria-hidden="true" style="position: absolute; top: 4px; left: {{sw.dndL}}; width: 20px; height: 20px; border-radius: 10px; background: {{sw.dndK}}; transition: left 150ms ease-out;"></span></button>
+              </sc-if>
+              <sc-if value="{{ isIOS }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ openDndInfo }}" style="min-height: 48px; padding: 0 14px; border-radius: 24px; background: transparent; color: {{t.primary}}; border: {{t.bw}} solid {{t.outline}}; font-size: {{ts.label}}; font-weight: 600;">How to</button>
+              </sc-if>
+            </div>
+          </section>
+
+          <section aria-labelledby="h-hist" style="display: flex; flex-direction: column; border-radius: 20px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}};">
+            <h2 id="h-hist" style="margin: 0; padding: 14px 16px 4px; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600; color: {{t.textSecondary}};">Progress history</h2>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 8px 16px;">
+              <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">Save session history</span><span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">Stored only on this phone. No account, no sync.</span></span>
+              <button role="switch" aria-checked="{{ keepHistory }}" aria-label="Save session history" onClick="{{ toggleHistory }}" style="width: 52px; height: 32px; flex-shrink: 0; border-radius: 16px; padding: 0; position: relative; border: 2px solid {{sw.histC}}; background: {{sw.histBg}};"><span aria-hidden="true" style="position: absolute; top: 4px; left: {{sw.histL}}; width: 20px; height: 20px; border-radius: 10px; background: {{sw.histK}}; transition: left 150ms ease-out;"></span></button>
+            </div>
+            <button onClick="{{ askClearHistory }}" style="min-height: 56px; display: flex; align-items: center; padding: 0 16px; border: 0; border-top: 1px solid {{t.divider}}; background: transparent; color: {{t.error}}; font-size: {{ts.body}}; font-weight: 500; text-align: left;">Clear history</button>
+          </section>
+
+          <section aria-labelledby="h-perm" style="display: flex; flex-direction: column; border-radius: 20px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}};">
+            <h2 id="h-perm" style="margin: 0; padding: 14px 16px 4px; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600; color: {{t.textSecondary}};">Permissions</h2>
+            <sc-for list="{{ permRows }}" as="pm" hint-placeholder-count="2">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px;">
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">{{pm.name}}</span><span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{pm.color}}; font-weight: 600;">{{pm.status}}</span></span>
+                <button onClick="{{pm.act}}" style="min-height: 44px; padding: 0 14px; border-radius: 22px; background: transparent; color: {{t.primary}}; border: {{t.bw}} solid {{t.outline}}; font-size: {{ts.label}}; font-weight: 600;">{{pm.actLabel}}</button>
+              </div>
+            </sc-for>
+          </section>
+
+          <section style="display: flex; flex-direction: column; border-radius: 20px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadow}};">
+            <button aria-expanded="{{ aboutOpen }}" onClick="{{ toggleAbout }}" style="min-height: 56px; display: flex; align-items: center; padding: 0 16px; border: 0; background: transparent; color: {{t.textPrimary}}; font-size: {{ts.body}}; text-align: left;"><span style="flex: 1;">About and privacy</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <sc-if value="{{ aboutOpen }}" hint-placeholder-val="{{ false }}">
+              <div style="padding: 0 16px 14px; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}}; display: flex; flex-direction: column; gap: 6px;">
+                <span>FocusFlow 0.2 (prototype). Works fully offline. No account, ads, analytics or network calls.</span>
+                <span>Music and focus history stay on this device and are never uploaded. Removing a song from FocusFlow never deletes the file.</span>
+              </div>
+            </sc-if>
+            <button onClick="{{ askReset }}" style="min-height: 56px; display: flex; align-items: center; padding: 0 16px; border: 0; border-top: 1px solid {{t.divider}}; background: transparent; color: {{t.error}}; font-size: {{ts.body}}; font-weight: 500; text-align: left;">Reset app settings</button>
+          </section>
+        </div>
+        </sc-if>
+      </div>
+
+      <sc-if value="{{ showSticky }}" hint-placeholder-val="{{ false }}">
+        <div class="fade" style="padding: 8px {{pad}}px 8px; display: flex; flex-direction: column; gap: 6px;">
+          <sc-if value="{{ startBlocked }}" hint-placeholder-val="{{ false }}"><div id="start-why" role="status" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.error}}; font-weight: 600;">Fix the highlighted value to start.</div></sc-if>
+          <button onClick="{{ start }}" disabled="{{ startBlocked }}" aria-describedby="start-why" style="min-height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 10px; border: {{cta.border}}; background: {{cta.bg}}; color: {{cta.fg}}; font-size: {{ts.body}}; font-weight: 700; box-shadow: {{t.shadowLg}};"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg>Start {{hero.short}}</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ mini.show }}" hint-placeholder-val="{{ false }}">
+        <div style="margin: 0 12px 8px; display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 8px; border-radius: 22px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadowLg}};">
+          <button onClick="{{ openPlayer }}" aria-label="Open player: {{mini.title}}" style="flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: {{t.textPrimary}}; text-align: left; padding: 0 4px;">
+            <span aria-hidden="true" style="width: 42px; height: 42px; border-radius: 14px; background: {{t.surfaceAlt}}; color: {{t.primary}}; display: flex; align-items: center; justify-content: center; font-weight: 700;">{{mini.initial}}</span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+              <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{mini.title}}</span>
+              <span style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{t.textSecondary}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{mini.sub}}</span>
+            </span>
+          </button>
+          <button aria-label="{{mini.toggleLabel}}" onClick="{{ playerToggle }}" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: {{t.primary}}; color: {{t.onPrimary}}; display: flex; align-items: center; justify-content: center;">
+            <sc-if value="{{ mini.playing }}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"></path></svg></sc-if>
+            <sc-if value="{{ mini.paused }}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg></sc-if>
+          </button>
+        </div>
+      </sc-if>
+
+      <nav aria-label="Main" style="margin: 0 12px 12px; display: flex; padding: 6px; border-radius: 28px; background: {{t.surface}}; border: {{t.bw}} solid {{t.divider}}; box-shadow: {{t.shadowLg}};">
+        <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="4">
+          <button onClick="{{n.pick}}" aria-current="{{n.current}}" style="flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 22px; border: {{n.border}}; background: {{n.pill}}; color: {{n.fg}}; font-size: {{ts.caption}}; font-weight: {{n.weight}};">
+            <sc-if value="{{n.isFocus}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2M9 2h6"></path></svg></sc-if>
+            <sc-if value="{{n.isProgress}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg></sc-if>
+            <sc-if value="{{n.isMusic}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg></sc-if>
+            <sc-if value="{{n.isSettings}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></sc-if>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;">{{n.label}}</span>
+          </button>
+        </sc-for>
+      </nav>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ R.player }}" hint-placeholder-val="{{ false }}">
+    <div class="fade scroll" style="position: absolute; inset: 0; padding: 28px {{pad}}px 24px; display: flex; flex-direction: column; gap: 18px;">
+      <div style="display: flex; align-items: center; gap: 8px; margin-left: -8px;">
+        <button aria-label="Close player" onClick="{{ closePlayer }}" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; display: flex; align-items: center; justify-content: center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+        <span style="flex: 1; text-align: center; font-size: {{ts.label}}; font-weight: 600; color: {{t.textSecondary}};">Now playing</span>
+        <button aria-label="Open queue" onClick="{{ openQueue }}" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; display: flex; align-items: center; justify-content: center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg></button>
+      </div>
+      <div aria-hidden="true" style="position: relative; width: 100%; max-width: 300px; aspect-ratio: 1 / 1; align-self: center; border-radius: 32px; overflow: hidden; background: {{t.primary}}; color: {{t.onPrimary}}; box-shadow: {{t.shadowLg}}; border: {{t.heroBorder}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <svg width="100%" height="100%" viewBox="0 0 300 300" style="position: absolute; inset: 0;"><circle cx="150" cy="150" r="130" fill="none" stroke="{{t.onPrimary}}" stroke-opacity="0.12" stroke-width="2"></circle><circle cx="150" cy="150" r="96" fill="none" stroke="{{t.onPrimary}}" stroke-opacity="0.16" stroke-width="2"></circle><circle cx="150" cy="150" r="62" fill="{{t.onPrimary}}" fill-opacity="0.1"></circle></svg>
+        <span style="position: relative; font-size: 72px; font-weight: 700;">{{pl.initial}}</span>
+      </div>
+      <sc-if value="{{ pl.hasMsg }}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 16px; background: {{t.surfaceAlt}}; border: {{t.bw}} solid {{t.warning}}; font-size: {{ts.label}}; line-height: {{ts.labelLh}};">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.warning}}" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink: 0;"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+          <span>{{pl.msg}}</span>
+        </div>
+      </sc-if>
+      <div style="display: flex; flex-direction: column; gap: 2px; align-items: center; text-align: center;">
+        <div style="font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 700;">{{pl.title}}</div>
+        <div style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">{{pl.artist}}</div>
+      </div>
+      <div style="display: flex; flex-direction: column;">
+        <label for="seek" class="sr">Seek</label>
+        <input id="seek" type="range" min="0" max="{{pl.dur}}" step="1" value="{{pl.pos}}" onChange="{{ seek }}" aria-valuetext="{{pl.posStr}} of {{pl.durStr}}" style="accent-color: {{t.primary}};">
+        <div class="tab" style="display: flex; justify-content: space-between; font-size: {{ts.label}}; color: {{t.textSecondary}};"><span>{{pl.posStr}}</span><span>{{pl.durStr}}</span></div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: center; gap: 16px;">
+        <button aria-label="Previous track" onClick="{{ prevTrack }}" style="width: 56px; height: 56px; border-radius: 28px; border: {{t.bw}} solid {{t.divider}}; background: {{t.surface}}; color: {{t.textPrimary}}; display: flex; align-items: center; justify-content: center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M18 5L8 12l10 7z"></path><path d="M6 5v14" fill="none"></path></svg></button>
+        <button aria-label="{{pl.toggleLabel}}" onClick="{{ playerToggle }}" style="width: 76px; height: 76px; border-radius: 38px; border: 0; background: {{t.primary}}; color: {{t.onPrimary}}; box-shadow: {{t.shadowLg}}; display: flex; align-items: center; justify-content: center;">
+          <sc-if value="{{ pl.playing }}" hint-placeholder-val="{{ false }}"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"></path></svg></sc-if>
+          <sc-if value="{{ pl.paused }}" hint-placeholder-val="{{ true }}"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg></sc-if>
+        </button>
+        <button aria-label="Next track" onClick="{{ nextTrack }}" style="width: 56px; height: 56px; border-radius: 28px; border: {{t.bw}} solid {{t.divider}}; background: {{t.surface}}; color: {{t.textPrimary}}; display: flex; align-items: center; justify-content: center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 5l10 7-10 7z"></path><path d="M18 5v14" fill="none"></path></svg></button>
+      </div>
+      <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+        <button aria-pressed="{{ pl.shuffle }}" onClick="{{ toggleStandShuffle }}" style="min-height: 44px; padding: 0 16px; border-radius: 22px; display: flex; align-items: center; gap: 8px; background: {{pl.shBg}}; color: {{pl.shFg}}; border: {{t.bw}} solid {{pl.shBorder}}; font-size: {{ts.label}}; font-weight: 600;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>Shuffle {{pl.shLabel}}</button>
+        <button onClick="{{ cycleRepeat }}" aria-label="Repeat: {{pl.repeatLabel}}. Change" style="min-height: 44px; padding: 0 16px; border-radius: 22px; display: flex; align-items: center; gap: 8px; background: {{pl.rpBg}}; color: {{pl.rpFg}}; border: {{t.bw}} solid {{pl.rpBorder}}; font-size: {{ts.label}}; font-weight: 600;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 1l4 4-4 4"></path><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><path d="M7 23l-4-4 4-4"></path><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>Repeat {{pl.repeatLabel}}</button>
+      </div>
+      <div style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{t.textSecondary}}; text-align: center;">Simulated playback. No audio file is decoded in this prototype.</div>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ R.active }}" hint-placeholder-val="{{ false }}">
+    <div class="scroll" style="position: absolute; inset: 0; padding: {{act.padT}}px {{act.padR}}px {{act.padB}}px {{act.padL}}px; display: flex; flex-direction: column; gap: {{act.gap}}px; background: {{t.background}};">
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 44px;">
+        <div style="display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 20px; border: {{act.chipBorder}}; color: {{act.phaseColor}}; background: {{t.surface}}; font-size: {{ts.body}}; font-weight: 700;">
+          <sc-if value="{{ act.isFocus }}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg></sc-if>
+          <sc-if value="{{ act.isBreak }}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"></path><path d="M6 2v3M10 2v3M14 2v3"></path></svg></sc-if>
+          <sc-if value="{{ act.isDone }}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></sc-if>
+          {{act.phaseLabel}}
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span aria-hidden="true" style="display: flex; gap: 5px;">
+            <sc-for list="{{ act.markers }}" as="mk" hint-placeholder-count="4"><span style="width: 18px; height: 18px; border-radius: 9px; border: 2px solid {{mk.ring}}; background: {{mk.fill}};"></span></sc-for>
+          </span>
+          <span class="tab" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; font-weight: 600;">{{act.cycleLabel}}</span>
+        </div>
+        <sc-if value="{{ act.paused }}" hint-placeholder-val="{{ false }}"><span style="font-size: {{ts.label}}; font-weight: 700; padding: 4px 10px; border-radius: 12px; background: {{t.surfaceAlt}}; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}};">Paused</span></sc-if>
+        <span style="flex: 1;"></span>
+        <sc-for list="{{ act.badges }}" as="b" hint-placeholder-count="2">
+          <span style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{t.textSecondary}}; padding: 4px 10px; border-radius: 12px; background: {{t.surface}}; border: 1px solid {{t.divider}};">{{b.label}}</span>
+        </sc-for>
+      </div>
+
+      <div style="flex: 1; min-height: 0; display: flex; flex-direction: {{act.mainDir}}; align-items: stretch; gap: {{act.gap}}px;">
+        <div style="flex: 1; min-width: 0; min-height: {{act.cardMinH}}px; border-radius: 28px; background: {{t.surface}}; border: {{act.cardBorder}}; box-shadow: {{t.shadowLg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 20px 14px;">
+          <div style="min-height: 32px; display: flex; align-items: center;">
+            <sc-if value="{{ act.warn }}" hint-placeholder-val="{{ false }}">
+              <span role="status" style="display: flex; align-items: center; gap: 8px; padding: 4px 14px; border-radius: 16px; border: 2px solid {{t.warning}}; color: {{t.warning}}; font-size: {{ts.body}}; font-weight: 700;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2M9 2h6"></path></svg>{{act.warnLabel}}</span>
+            </sc-if>
+            <sc-if value="{{ act.noWarn }}" hint-placeholder-val="{{ true }}">
+              <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}}; font-weight: 500;">{{act.subline}}</span>
+            </sc-if>
+          </div>
+          <div class="tab" role="timer" aria-label="{{act.a11yTime}}" style="font-size: {{act.timerPx}}px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; color: {{act.timerColor}}; white-space: nowrap;">{{act.time}}</div>
+          <div role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{act.sessPct}}" style="width: 100%; max-width: 620px; display: flex; gap: 3px; margin-top: 10px; height: 10px;">
+            <sc-for list="{{ act.segs }}" as="sg" hint-placeholder-count="8">
+              <span style="flex-grow: {{sg.dur}}; flex-basis: 0; height: 10px; border-radius: 5px; background: {{t.surfaceAlt}}; border: {{sg.border}}; overflow: hidden; display: flex;"><span style="width: {{sg.pct}}; background: {{sg.c}};"></span></span>
+            </sc-for>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: {{act.sideDir}}; justify-content: space-between; align-items: {{act.sideAlign}}; gap: 14px; width: {{act.sideW}}; flex-shrink: 0; flex-wrap: wrap;">
+          <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1;">
+            <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{act.next}}</span>
+            <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+              <span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: {{t.surfaceAlt}}; color: {{t.primary}};"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg></span>
+              <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;">{{act.music}}</span>
+              <sc-if value="{{ act.hasMusic }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ sessionMusicToggle }}" disabled="{{ act.musicBlocked }}" aria-label="{{act.musicBtnLabel}}" style="min-width: 48px; height: 40px; padding: 0 12px; border-radius: 20px; flex-shrink: 0; font-size: {{ts.caption}}; font-weight: 600; background: transparent; color: {{act.musicBtnFg}}; border: {{t.bw}} {{act.musicBtnStyle}} {{t.outline}};">{{act.musicBtnText}}</button>
+              </sc-if>
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px; flex-direction: {{act.ctrlDir}}; flex-shrink: 0;">
+            <button onClick="{{ togglePause }}" style="min-width: 150px; min-height: 56px; padding: 0 22px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 10px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-size: {{ts.body}}; font-weight: 700; box-shadow: {{t.shadowLg}};">
+              <sc-if value="{{ act.running }}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"></path></svg></sc-if>
+              <sc-if value="{{ act.paused }}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg></sc-if>
+              {{act.pauseLabel}}
+            </button>
+            <button onClick="{{ askStop }}" style="min-width: 116px; min-height: 56px; padding: 0 20px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; background: {{t.surface}}; color: {{t.error}}; border: 2px solid {{t.error}}; font-size: {{ts.body}}; font-weight: 700;"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>Stop</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ sh.open }}" hint-placeholder-val="{{ false }}">
+    <div class="fade" style="position: absolute; inset: 0; z-index: 20; background: {{t.scrim}}; display: flex; align-items: {{sh.align}}; justify-content: center; padding: {{sh.outerPad}};">
+      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="sheet-in scroll" style="width: 100%; max-width: {{sh.maxW}}; max-height: 92%; background: {{t.surface}}; color: {{t.textPrimary}}; border-radius: {{sh.radius}}; border: {{sh.border}}; padding: 20px {{pad}}px 20px; display: flex; flex-direction: column; gap: 14px;">
+        <div aria-hidden="true" style="align-self: center; width: 36px; height: 4px; border-radius: 2px; background: {{t.outline}}; display: {{sh.handle}};"></div>
+
+        <sc-if value="{{ sh.stop }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">End this session?</h2>
+          <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">The timer keeps running while you decide ({{act.time}} left in {{act.phaseLower}}). Ending stops music and cues, turns off Do Not Disturb that FocusFlow turned on, and returns to setup. {{act.stopSaveNote}}</p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button onClick="{{ closeSheet }}" style="flex: 1; min-width: 130px; min-height: 52px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 700; font-size: {{ts.body}};">Keep going</button>
+            <button onClick="{{ confirmStop }}" style="flex: 1; min-width: 130px; min-height: 52px; border-radius: 26px; background: transparent; color: {{t.error}}; border: 2px solid {{t.error}}; font-weight: 700; font-size: {{ts.body}};">End session</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ sh.complete }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span aria-hidden="true" style="width: 48px; height: 48px; border-radius: 24px; background: {{t.primary}}; color: {{t.onPrimary}}; display: flex; align-items: center; justify-content: center;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span>
+            <div style="display: flex; flex-direction: column;">
+              <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 700;">Session complete</h2>
+              <span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">Nice work. Every cycle finished.</span>
+            </div>
+          </div>
+          <div aria-hidden="true" style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <sc-for list="{{ act.markers }}" as="mk" hint-placeholder-count="4"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid {{t.primary}}; background: {{t.primary}};"></span></sc-for>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;">
+            <sc-for list="{{ done.stats }}" as="d" hint-placeholder-count="3">
+              <div style="padding: 12px; border-radius: 16px; background: {{t.surfaceAlt}}; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; color: {{t.textSecondary}};">{{d.label}}</span>
+                <span class="tab" style="font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 700;">{{d.value}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <p style="margin: 0; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{done.note}}</p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button onClick="{{ returnToSetup }}" style="flex: 1; min-width: 130px; min-height: 52px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 700; font-size: {{ts.body}};">Return to setup</button>
+            <button onClick="{{ doneToProgress }}" style="flex: 1; min-width: 130px; min-height: 52px; border-radius: 26px; background: transparent; color: {{t.primary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 700; font-size: {{ts.body}};">See progress</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ sh.recovery }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Pick up where you left off?</h2>
+          <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">FocusFlow was closed by the system. Your session kept time: {{act.phaseLabel}}, {{act.cycleLabel}}, {{act.time}} left. Music and Do Not Disturb stay off until you choose.</p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button onClick="{{ resumeRecovered }}" style="flex: 1; min-width: 130px; min-height: 52px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 700; font-size: {{ts.body}};">Resume</button>
+            <button onClick="{{ confirmStop }}" style="flex: 1; min-width: 130px; min-height: 52px; border-radius: 26px; background: transparent; color: {{t.error}}; border: 2px solid {{t.error}}; font-weight: 700; font-size: {{ts.body}};">End session</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ sh.playlist }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Focus music</h2>
+          <div role="radiogroup" aria-labelledby="sheet-title" style="display: flex; flex-direction: column; gap: 6px;">
+            <sc-for list="{{ plOptions }}" as="o" hint-placeholder-count="3">
+              <button role="radio" aria-checked="{{o.selected}}" onClick="{{o.pick}}" disabled="{{o.disabled}}" style="min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 16px; background: {{t.surface}}; color: {{o.fg}}; border: {{o.border}}; text-align: left;">
+                <span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 11px; flex-shrink: 0; border: 2px solid {{o.ring}}; display: flex; align-items: center; justify-content: center;"><span style="width: 10px; height: 10px; border-radius: 5px; background: {{o.dot}};"></span></span>
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: 600;">{{o.name}}</span><span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{o.sub}}</span></span>
+              </button>
+            </sc-for>
+          </div>
+          <button onClick="{{ goMusicFromSheet }}" style="min-height: 48px; border-radius: 24px; background: transparent; color: {{t.primary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Manage playlists in Music</button>
+          <button onClick="{{ closeSheet }}" style="min-height: 52px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 700; font-size: {{ts.body}};">Done</button>
+        </sc-if>
+
+        <sc-if value="{{ sh.dndInfo }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">{{dndSheet.title}}</h2>
+          <sc-for list="{{ dndSheet.lines }}" as="ln" hint-placeholder-count="3">
+            <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">{{ln.text}}</p>
+          </sc-for>
+          <sc-if value="{{ dndSheet.android }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size: {{ts.caption}}; line-height: {{ts.captionLh}}; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: {{t.warning}};">Simulated: the real step opens Android's Do Not Disturb access screen</div>
+            <button onClick="{{ grantDnd }}" style="min-height: 52px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 700; font-size: {{ts.body}};">Simulate: grant access</button>
+            <button onClick="{{ closeSheet }}" style="min-height: 48px; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Not now</button>
+          </sc-if>
+          <sc-if value="{{ dndSheet.ios }}" hint-placeholder-val="{{ false }}">
+            <button onClick="{{ closeSheet }}" style="min-height: 52px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 700; font-size: {{ts.body}};">Got it</button>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ sh.newPlaylist }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">New playlist</h2>
+          <label for="new-pl" style="font-size: {{ts.label}}; font-weight: 600;">Name</label>
+          <input id="new-pl" value="{{ newName }}" onChange="{{ onNewName }}" maxlength="80" aria-invalid="{{np.bad}}" aria-describedby="new-pl-hint" placeholder="e.g. Late Night Writing" style="height: 48px; padding: 0 14px; border-radius: 14px; background: {{t.surface}}; color: {{t.textPrimary}}; border: 2px solid {{np.border}}; font-size: {{ts.body}};">
+          <div id="new-pl-hint" style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{np.hintColor}};">{{np.hint}}</div>
+          <button onClick="{{ createPlaylist }}" disabled="{{np.bad}}" style="min-height: 52px; border-radius: 26px; border: {{np.btnBorder}}; background: {{np.btnBg}}; color: {{np.btnFg}}; font-weight: 700; font-size: {{ts.body}};">Create playlist</button>
+          <button onClick="{{ closeSheet }}" style="min-height: 48px; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Cancel</button>
+        </sc-if>
+
+        <sc-if value="{{ sh.addTracks }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Add to {{pd.name}}</h2>
+          <sc-if value="{{ add.none }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">{{add.noneCopy}}</p></sc-if>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <sc-for list="{{ add.rows }}" as="a" hint-placeholder-count="4">
+              <label style="min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 4px 8px; border-radius: 12px; cursor: pointer;">
+                <input type="checkbox" checked="{{a.checked}}" onChange="{{a.toggle}}" style="width: 22px; height: 22px; accent-color: {{t.primary}};">
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}};">{{a.title}}</span><span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{a.sub}}</span></span>
+              </label>
+            </sc-for>
+          </div>
+          <button onClick="{{ confirmAdd }}" disabled="{{add.disabled}}" style="min-height: 52px; border-radius: 26px; border: {{add.btnBorder}}; background: {{add.btnBg}}; color: {{add.btnFg}}; font-weight: 700; font-size: {{ts.body}};">{{add.btnLabel}}</button>
+          <button onClick="{{ closeSheet }}" style="min-height: 48px; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Cancel</button>
+        </sc-if>
+
+        <sc-if value="{{ sh.deletePlaylist }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Delete “{{pd.name}}”?</h2>
+          <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">Only the playlist is removed. Your MP3 files stay on the phone. If this playlist is selected for focus music, setup will ask you to choose another.</p>
+          <button onClick="{{ confirmDeletePlaylist }}" style="min-height: 52px; border-radius: 26px; background: transparent; color: {{t.error}}; border: 2px solid {{t.error}}; font-weight: 700; font-size: {{ts.body}};">Delete playlist</button>
+          <button onClick="{{ closeSheet }}" style="min-height: 48px; border-radius: 24px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 600; font-size: {{ts.label}};">Keep playlist</button>
+        </sc-if>
+
+        <sc-if value="{{ sh.reset }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Reset app settings?</h2>
+          <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">Theme, volumes, cue, vibration, screen-awake and Do Not Disturb options go back to defaults. Your music, playlists, focus history and system permissions aren't touched.</p>
+          <button onClick="{{ confirmReset }}" style="min-height: 52px; border-radius: 26px; background: transparent; color: {{t.error}}; border: 2px solid {{t.error}}; font-weight: 700; font-size: {{ts.body}};">Reset settings</button>
+          <button onClick="{{ closeSheet }}" style="min-height: 48px; border-radius: 24px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 600; font-size: {{ts.label}};">Cancel</button>
+        </sc-if>
+
+        <sc-if value="{{ sh.clearHistory }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Clear focus history?</h2>
+          <p style="margin: 0; font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; color: {{t.textSecondary}};">Daily totals, the weekly chart, the activity map, your streak and recent sessions are deleted from this phone. This can't be undone. Settings, music and playlists stay.</p>
+          <button onClick="{{ confirmClearHistory }}" style="min-height: 52px; border-radius: 26px; background: transparent; color: {{t.error}}; border: 2px solid {{t.error}}; font-weight: 700; font-size: {{ts.body}};">Clear history</button>
+          <button onClick="{{ closeSheet }}" style="min-height: 48px; border-radius: 24px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 600; font-size: {{ts.label}};">Keep history</button>
+        </sc-if>
+
+        <sc-if value="{{ sh.queue }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">Queue</h2>
+          <div class="tab" style="font-size: {{ts.label}}; color: {{t.textSecondary}};">{{q.meta}}</div>
+          <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px;">
+            <sc-for list="{{ q.rows }}" as="qr" hint-placeholder-count="4">
+              <li><button onClick="{{qr.jump}}" aria-current="{{qr.current}}" disabled="{{qr.unavailable}}" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 14px; background: {{qr.bg}}; color: {{qr.fg}}; border: {{qr.border}}; text-align: left;">
+                <span class="tab" style="width: 22px; font-size: {{ts.label}}; color: {{t.textSecondary}};">{{qr.n}}</span>
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: {{ts.body}}; line-height: {{ts.bodyLh}}; font-weight: {{qr.weight}};">{{qr.title}}</span><span style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{qr.sub}}</span></span>
+              </button></li>
+            </sc-for>
+          </ol>
+          <button onClick="{{ closeSheet }}" style="min-height: 48px; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Close</button>
+        </sc-if>
+
+        <sc-if value="{{ sh.trackMenu }}" hint-placeholder-val="{{ false }}">
+          <h2 id="sheet-title" style="margin: 0; font-size: {{ts.heading}}; line-height: {{ts.headingLh}}; font-weight: 600;">{{tm.title}}</h2>
+          <div style="font-size: {{ts.label}}; line-height: {{ts.labelLh}}; color: {{t.textSecondary}};">{{tm.sub}}</div>
+          <sc-if value="{{ tm.ok }}" hint-placeholder-val="{{ true }}">
+            <button onClick="{{ tm.play }}" style="min-height: 52px; border-radius: 26px; background: {{t.primary}}; color: {{t.onPrimary}}; border: 0; font-weight: 700; font-size: {{ts.body}};">Play</button>
+          </sc-if>
+          <div style="font-size: {{ts.label}}; font-weight: 600; color: {{t.textSecondary}};">Add to playlist</div>
+          <sc-for list="{{ tm.targets }}" as="tg" hint-placeholder-count="2">
+            <button onClick="{{tg.add}}" disabled="{{tg.has}}" style="min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 16px; background: transparent; color: {{tg.fg}}; border: {{t.bw}} {{tg.style}} {{t.outline}}; font-size: {{ts.body}}; text-align: left;"><span style="flex: 1;">{{tg.name}}</span><span style="font-size: {{ts.label}}; color: {{t.textSecondary}};">{{tg.note}}</span></button>
+          </sc-for>
+          <button onClick="{{ closeSheet }}" style="min-height: 48px; border-radius: 24px; background: transparent; color: {{t.textPrimary}}; border: {{t.bw}} solid {{t.outline}}; font-weight: 600; font-size: {{ts.label}};">Close</button>
+        </sc-if>
+      </div>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+      <div role="status" class="fade" style="position: absolute; z-index: 40; left: 16px; right: 16px; bottom: {{toastBottom}}px; display: flex; justify-content: center; pointer-events: none;">
+        <span style="max-width: 420px; padding: 10px 16px; border-radius: 16px; background: {{t.textPrimary}}; color: {{t.background}}; font-size: {{ts.label}}; line-height: {{ts.labelLh}}; text-align: center;">{{toast}}</span>
+      </div>
+    </sc-if>
+  </div>
+  <div style="font-size: 12px; color: #3B4148; max-width: 760px; text-align: center; line-height: 17px;">{{frame.note}}</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1520,"height":1100}}'>
+var THEMES = {
+  light: {name:'Light', background:'#F7F7F3', surface:'#FFFFFF', surfaceAlt:'#EDF0EA', textPrimary:'#202B23', textSecondary:'#506054', primary:'#365D45', onPrimary:'#FFFFFF', outline:'#78877B', focus:'#365D45', brk:'#345A87', warning:'#855000', error:'#A12C34', divider:'#DCE1D9', hc:false, dark:false, contrast:'Text 13.7:1'},
+  dark: {name:'Dark', background:'#121612', surface:'#1C231E', surfaceAlt:'#27332B', textPrimary:'#EDF4EE', textSecondary:'#BAC9BD', primary:'#B0D7B7', onPrimary:'#172A1D', outline:'#83968A', focus:'#B0D7B7', brk:'#B2D3FF', warning:'#FFD28A', error:'#FFB4B5', divider:'#2F3B33', hc:false, dark:true, contrast:'Text 16.3:1'},
+  high_contrast_light: {name:'High contrast light', background:'#FFFFFF', surface:'#FFFFFF', surfaceAlt:'#F2F2F2', textPrimary:'#111111', textSecondary:'#282828', primary:'#004D2B', onPrimary:'#FFFFFF', outline:'#333333', focus:'#004D2B', brk:'#003C80', warning:'#6C3500', error:'#850000', divider:'#333333', hc:true, dark:false, contrast:'AAA · text 18.9:1'},
+  high_contrast_dark: {name:'High contrast dark', background:'#000000', surface:'#101010', surfaceAlt:'#202020', textPrimary:'#FFFFFF', textSecondary:'#E8E8E8', primary:'#A8FFBF', onPrimary:'#000000', outline:'#E8E8E8', focus:'#A8FFBF', brk:'#96D4FF', warning:'#FFDA60', error:'#FF9D9D', divider:'#E8E8E8', hc:true, dark:true, contrast:'AAA · text 21:1'},
+  pastel: {name:'Pastel', background:'#F8F2F8', surface:'#FFF9FD', surfaceAlt:'#F0E5F2', textPrimary:'#392C40', textSecondary:'#66556E', primary:'#654A88', onPrimary:'#FFFFFF', outline:'#8B7693', focus:'#654A88', brk:'#365C7A', warning:'#815000', error:'#A12C43', divider:'#E8D9EA', hc:false, dark:false, contrast:'Text 11.8:1'}
+};
+var THEME_ORDER = ['light','dark','high_contrast_light','high_contrast_dark','pastel'];
+var TRACKS = [
+  {id:'t1', title:'Morning Light', artist:'Lumen Fields', dur:222, status:'ok'},
+  {id:'t2', title:'Quiet Hours', artist:'The Low Tides', dur:255, status:'ok'},
+  {id:'t3', title:'After the Rain', artist:'Mira Hale', dur:308, status:'ok'},
+  {id:'t4', title:'Paper Lanterns', artist:'Lumen Fields', dur:235, status:'ok'},
+  {id:'t5', title:'Slow Orbit', artist:'Northbound Echo', dur:380, status:'ok'},
+  {id:'t6', title:'Cedar and Smoke', artist:null, dur:242, status:'ok'},
+  {id:'t7', title:null, file:'field_recording_03.mp3', artist:null, dur:168, status:'ok'},
+  {id:'t8', title:'Tidewater', artist:'Mira Hale', dur:284, status:'missing'},
+  {id:'t9', title:'Low Sun', artist:'The Low Tides', dur:210, status:'ok'},
+  {id:'t10', title:'Driftwood', artist:'Northbound Echo', dur:312, status:'cloud'},
+  {id:'t11', title:'Quiet Hours', artist:'Mira Hale', dur:198, status:'ok'}
+];
+var PORT = {320:{w:320,h:640,label:'Compact phone 320 × 640'},390:{w:390,h:844,label:'Phone 390 × 844'},430:{w:430,h:932,label:'Large phone 430 × 932'}};
+var LAND = {640:{w:640,h:360,label:'Compact landscape 640 × 360'},844:{w:844,h:390,label:'Landscape 844 × 390'},950:{w:950,h:430,label:'Large landscape 950 × 430'},1100:{w:1100,h:720,label:'Tablet / large window 1100 × 720'}};
+var DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function clock(s){ s = Math.max(0, s); var h = Math.floor(s/3600), m = Math.floor((s%3600)/60), x = s%60; return h ? h + ':' + pad2(m) + ':' + pad2(x) : pad2(m) + ':' + pad2(x); }
+function mmss(s){ s = Math.max(0, Math.floor(s)); return Math.floor(s/60) + ':' + pad2(s%60); }
+function minsLabel(m){ if (m < 60) return m + ' min'; var h = Math.floor(m/60), r = m%60; return h + ' h' + (r ? ' ' + r + ' min' : ''); }
+function shortMins(m){ if (m < 60) return m + 'm'; var h = Math.floor(m/60), r = m%60; return h + 'h' + (r ? ' ' + r + 'm' : ''); }
+function durLabel(sec){ return minsLabel(Math.round(sec/60)); }
+function hex2(h){ return [parseInt(h.substr(1,2),16), parseInt(h.substr(3,2),16), parseInt(h.substr(5,2),16)]; }
+function mix(a, b, k){ var x = hex2(a), y = hex2(b); return '#' + [0,1,2].map(function(i){ var v = Math.round(x[i]*k + y[i]*(1-k)); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+function seededOrder(n, seed, first){
+  var idx = []; for (var i = 0; i < n; i++) if (i !== first) idx.push(i);
+  var s = seed || 7;
+  for (var j = idx.length - 1; j > 0; j--) { s = (s * 9301 + 49297) % 233280; var k = Math.floor((s/233280) * (j+1)); var tmp = idx[j]; idx[j] = idx[k]; idx[k] = tmp; }
+  return first >= 0 ? [first].concat(idx) : idx;
+}
+function identity(n){ var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
+function sampleHistory(){
+  var days = [], s = 1234;
+  var dow0 = (new Date().getDay() + 6) % 7;
+  for (var d = 0; d < 84; d++) {
+    s = (s * 9301 + 49297) % 233280; var r = s / 233280;
+    var dow = ((dow0 - d) % 7 + 7) % 7, weekend = dow >= 5;
+    var v = weekend ? (r < 0.55 ? 0 : Math.round(25 + r * 70)) : (r < 0.12 ? 0 : Math.round(50 + r * 200));
+    if (d > 60 && r < 0.35) v = 0;
+    days.push(Math.round(v / 25) * 25);
+  }
+  days[0] = 50; days[1] = 250; days[2] = 175; days[3] = 100;
+  var sessions = [
+    {when: 'Today 08:05', label: 'Classic 25/5', status: 'Stopped after 2 of 4', min: 50, done: false},
+    {when: 'Yesterday 14:20', label: 'Deep Focus 50/10', status: '3 of 3 cycles', min: 150, done: true},
+    {when: 'Yesterday 09:00', label: 'Classic 25/5', status: '4 of 4 cycles', min: 100, done: true},
+    {when: '2 days ago 10:15', label: 'Custom 35/7', status: '5 of 5 cycles', min: 175, done: true}
+  ];
+  return {days: days, sessions: sessions};
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      now: Date.now(), theme: 'light', platform: 'android', textScale: 1, reduceMotion: false, synth: true,
+      portW: 390, landW: 844, orient: 'landscape-left',
+      route: 'setup', sheet: null, heroHidden: false,
+      preset: 'classic', inputs: {focus: '25', brk: '5', rep: '4'}, playlistId: 'p1', shuffle: false,
+      dnd: false, dndAccess: false, awake: true, cueOn: true, haptic: false, cueVol: 80, musicVol: 60, aboutOpen: false,
+      keepHistory: true, history: sampleHistory(), histMode: 'sample', chartRange: 'week', chartSel: null,
+      library: 'intro', libTab: 'songs', search: '', tracks: TRACKS.slice(), imported: false, scanStart: 0,
+      playlists: [{id:'p1', name:'Deep Work', tracks:['t5','t2','t3','t9','t8']}, {id:'p2', name:'Calm Morning', tracks:['t1','t4','t6']}],
+      openPl: null, renaming: false, renameVal: '', newName: '', addSel: {}, dragId: null, trackMenu: null,
+      player: {queue: [], order: [], i: 0, pos: 0, playing: false, shuffle: false, repeat: 'off', msg: ''},
+      session: null, log: [], announce: '', toast: '', toastUntil: 0
+    };
+    this.lastTick = Date.now();
+  }
+  componentDidMount() { var self = this; this.iv = setInterval(function(){ self.tick(); }, 200); }
+  componentWillUnmount() { clearInterval(this.iv); }
+
+  track(id) { var ts = this.state.tracks; for (var i = 0; i < ts.length; i++) if (ts[i].id === id) return ts[i]; return null; }
+  tTitle(tr) { return tr ? (tr.title || tr.file) : 'Unknown'; }
+  tArtist(tr) { return tr && tr.artist ? tr.artist : 'Unknown artist'; }
+  ok(tr) { return !!tr && tr.status === 'ok'; }
+  statusText(tr) { return tr.status === 'missing' ? 'File moved or deleted' : (tr.status === 'cloud' ? 'Cloud-only, not on device' : ''); }
+  stamp() { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+  pushLog(list, msg) { var l = [{t: this.stamp(), msg: msg}].concat(list || []); return l.slice(0, 8); }
+  toast(msg) { this.setState({toast: msg, toastUntil: Date.now() + 2600}); }
+
+  curId(p) { return p.order.length ? p.queue[p.order[p.i]] : null; }
+  stepQueue(p, dir, auto) {
+    var n = p.order.length; if (!n) return p;
+    if (auto && p.repeat === 'one') return Object.assign({}, p, {pos: 0});
+    var i = p.i, skipped = [];
+    for (var k = 0; k < n; k++) {
+      i += dir;
+      if (i >= n) { if (auto && p.repeat === 'off') return Object.assign({}, p, {playing: false, pos: 0, i: 0, msg: 'End of queue'}); i = 0; }
+      if (i < 0) i = n - 1;
+      var tr = this.track(p.queue[p.order[i]]);
+      if (this.ok(tr)) return Object.assign({}, p, {i: i, pos: 0, msg: skipped.length ? 'Skipped unavailable: ' + skipped.join(', ') + '. Kept in the playlist for relinking.' : ''});
+      skipped.push(this.tTitle(tr));
+    }
+    return Object.assign({}, p, {playing: false, msg: 'No playable tracks in this queue.'});
+  }
+  makeQueue(ids, startIdx, shuffle, repeat, seed) {
+    var order = shuffle ? seededOrder(ids.length, seed, startIdx) : identity(ids.length);
+    var i = order.indexOf(startIdx); if (i < 0) i = 0;
+    var p = {queue: ids.slice(), order: order, i: i, pos: 0, playing: true, shuffle: shuffle, repeat: repeat, msg: ''};
+    if (!this.ok(this.track(this.curId(p)))) { var bad = this.tTitle(this.track(this.curId(p))); p = this.stepQueue(p, 1, false); if (p.playing !== false) p.msg = bad + ' is unavailable, skipped.'; }
+    return p;
+  }
+
+  cfgValues() {
+    var st = this.state;
+    var lim = {focus: [1, 180, 'minutes'], brk: [1, 60, 'minutes'], rep: [1, 20, 'cycles']};
+    var out = {}, keys = ['focus', 'brk', 'rep'];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], raw = String(st.inputs[k]).trim(), L = lim[k], r;
+      if (raw === '') r = {ok: false, err: 'Enter a number from ' + L[0] + ' to ' + L[1] + '.'};
+      else if (!/^\d+$/.test(raw)) r = {ok: false, err: 'Whole ' + L[2] + ' only, no decimals or symbols.'};
+      else { var n = parseInt(raw, 10); r = (n < L[0] || n > L[1]) ? {ok: false, err: 'Use ' + L[0] + '–' + L[1] + ' ' + L[2] + '.', n: n} : {ok: true, n: n}; }
+      out[k] = r;
+    }
+    var f = st.preset === 'classic' ? 25 : st.preset === 'deep' ? 50 : out.focus.n;
+    var b = st.preset === 'classic' ? 5 : st.preset === 'deep' ? 10 : out.brk.n;
+    var customOk = st.preset !== 'custom' || (out.focus.ok && out.brk.ok);
+    var name = st.preset === 'classic' ? 'Classic' : st.preset === 'deep' ? 'Deep Focus' : 'Custom';
+    return {f: f, b: b, r: out.rep.n, valid: customOk && out.rep.ok, v: out, name: name};
+  }
+  playlistState() {
+    var st = this.state;
+    if (!st.playlistId) return {kind: 'none'};
+    var pl = null; for (var i = 0; i < st.playlists.length; i++) if (st.playlists[i].id === st.playlistId) pl = st.playlists[i];
+    if (!pl) return {kind: 'missing'};
+    var avail = 0; for (var j = 0; j < pl.tracks.length; j++) if (this.ok(this.track(pl.tracks[j]))) avail++;
+    if (!pl.tracks.length) return {kind: 'empty', pl: pl};
+    if (!avail) return {kind: 'unplayable', pl: pl};
+    return {kind: 'ok', pl: pl, avail: avail};
+  }
+
+  beep(secs) {
+    var st = this.state;
+    if (st.haptic && navigator.vibrate) { try { navigator.vibrate(40); } catch (e) {} }
+    if (!st.synth || !st.cueOn || !this.ac || st.cueVol === 0) return;
+    try {
+      var ac = this.ac, o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
+      o.type = 'sine'; o.frequency.value = secs === 1 ? 880 : 660;
+      var peak = 0.25 * (st.cueVol / 100);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+      o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + 0.16);
+    } catch (e) {}
+  }
+
+  remMs(s, now) { return s.paused ? s.remMs : s.endAt - now; }
+  musicActive(s, now) {
+    if (!s || s.done || s.paused || s.recovering || !s.music) return false;
+    var ph = s.phases[s.idx]; if (ph.kind !== 'focus') return false;
+    if (s.music.userPaused || s.music.playing === false) return false;
+    return Math.ceil(this.remMs(s, now) / 1000) > 5;
+  }
+  phaseName(ph, s) { return ph.kind === 'focus' ? 'Focus' : (s.idx === s.phases.length - 1 ? 'Final break' : 'Break'); }
+  advanceIdx(s, now, log, why) {
+    var ph = s.phases[s.idx];
+    if (s.idx >= s.phases.length - 1) {
+      s.done = {at: now};
+      log.v = this.pushLog(log.v, 'Final break → Complete' + why + '. Music stopped.');
+      log.a = 'Session complete.';
+      return;
+    }
+    s.idx++;
+    var np = s.phases[s.idx];
+    var label = ph.kind === 'focus' ? 'Focus → Break' : 'Break → Focus';
+    var mus = s.music ? (np.kind === 'break' ? ' Music stays paused.' : (s.music.userPaused ? ' Music held (you paused it).' : ' Music resumes at saved position.')) : '';
+    log.v = this.pushLog(log.v, label + why + '.' + mus);
+    log.a = (np.kind === 'focus' ? 'Focus' : 'Break') + ' started. Cycle ' + np.cycle + ' of ' + s.cfg.r + '.';
+  }
+  focusMinutes(s, now) {
+    var sec = 0;
+    for (var i = 0; i < s.phases.length; i++) {
+      var ph = s.phases[i]; if (ph.kind !== 'focus') continue;
+      if (s.done || i < s.idx) sec += ph.dur;
+      else if (i === s.idx) sec += Math.max(0, ph.dur - this.remMs(s, now) / 1000);
+    }
+    return Math.floor(sec / 60);
+  }
+  withRecord(s, now, done) {
+    var st = this.state;
+    if (!st.keepHistory) return null;
+    var min = this.focusMinutes(s, now); if (min < 1) return null;
+    var cyclesDone = 0; for (var i = 0; i < s.phases.length; i++) if (s.phases[i].kind === 'break' && (done || i < s.idx)) cyclesDone++;
+    var h = {days: st.history.days.slice(), sessions: st.history.sessions.slice()};
+    if (!h.days.length) for (var d = 0; d < 84; d++) h.days.push(0);
+    h.days[0] += min;
+    var dt = new Date(s.startedAt);
+    h.sessions.unshift({when: 'Today ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes()), label: s.cfg.name + ' ' + s.cfg.f + '/' + s.cfg.b, status: done ? s.cfg.r + ' of ' + s.cfg.r + ' cycles' : 'Stopped after ' + cyclesDone + ' of ' + s.cfg.r, min: min, done: done});
+    h.sessions = h.sessions.slice(0, 6);
+    return h;
+  }
+
+  tick() {
+    var now = Date.now(), dt = Math.min(1000, now - this.lastTick); this.lastTick = now;
+    var st = this.state, patch = {now: now}, log = {v: st.log, a: null};
+    var s = st.session;
+    if (s && !s.done) {
+      s = Object.assign({}, s, {emitted: Object.assign({}, s.emitted), music: s.music ? Object.assign({}, s.music) : null});
+      if (!s.paused) {
+        var guard = 0;
+        while (s.endAt - now <= 0 && !s.done && guard < 100) {
+          guard++; var nextDur = s.idx < s.phases.length - 1 ? s.phases[s.idx + 1].dur * 1000 : 0;
+          var prevEnd = s.endAt; this.advanceIdx(s, now, log, '');
+          if (!s.done) s.endAt = prevEnd + nextDur;
+        }
+        if (!s.done && !s.recovering) {
+          var secs = Math.ceil((s.endAt - now) / 1000);
+          if (secs >= 1 && secs <= 5 && !s.emitted[s.idx + ':' + secs]) {
+            var first = !s.emitted[s.idx + ':any'];
+            for (var j = secs; j <= 5; j++) s.emitted[s.idx + ':' + j] = true;
+            s.emitted[s.idx + ':any'] = true;
+            this.beep(secs);
+            var ph = s.phases[s.idx];
+            var nxt = s.idx === s.phases.length - 1 ? 'Complete' : (ph.kind === 'focus' ? 'Break' : 'Focus');
+            log.v = this.pushLog(log.v, 'Cue ' + secs + ' s' + (first && secs < 5 ? ' (jumped; earlier cues skipped)' : '') + (first && s.music && ph.kind === 'focus' ? ' · music paused first' : ''));
+            if (first) log.a = nxt + ' in ' + secs + ' seconds.';
+          }
+        }
+      }
+      if (s.done) {
+        patch.sheet = 'complete';
+        if (s.music) s.music.playing = false;
+        var rec = this.withRecord(s, now, true);
+        if (rec) { patch.history = rec; patch.histMode = 'live'; s.saved = true; log.v = this.pushLog(log.v, 'Saved to Progress: ' + this.focusMinutes(s, now) + ' focus min'); }
+      }
+      if (this.musicActive(s, now) && s.music) {
+        var tr = this.track(this.curId(s.music));
+        s.music.pos += dt / 1000;
+        if (tr && s.music.pos >= tr.dur) { s.music = Object.assign(this.stepQueue(s.music, 1, true), {userPaused: s.music.userPaused}); }
+      }
+      patch.session = s;
+    }
+    var p = st.player;
+    if (p.playing && !(st.session && !st.session.done)) {
+      var ct = this.track(this.curId(p));
+      var np = Object.assign({}, p, {pos: p.pos + dt / 1000});
+      if (ct && np.pos >= ct.dur) np = this.stepQueue(np, 1, true);
+      patch.player = np;
+    }
+    if (st.library === 'loading' && now - st.scanStart > 1600) { patch.library = 'ready'; log.v = this.pushLog(log.v, 'Scan finished: 11 MP3s, 2 unavailable'); }
+    if (st.toast && now > st.toastUntil) patch.toast = '';
+    if (log.v !== st.log) patch.log = log.v;
+    if (log.a) patch.announce = log.a;
+    this.setState(patch);
+  }
+
+  startSession() {
+    var st = this.state;
+    if (st.session || this.starting) return;
+    var c = this.cfgValues(); if (!c.valid) return;
+    this.starting = true; var self = this; setTimeout(function(){ self.starting = false; }, 600);
+    if (!this.ac) { try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ac = new AC(); } catch (e) {} }
+    if (this.ac && this.ac.resume) { try { this.ac.resume(); } catch (e) {} }
+    var now = Date.now(), phases = [];
+    for (var i = 1; i <= c.r; i++) { phases.push({kind: 'focus', cycle: i, dur: c.f * 60}); phases.push({kind: 'break', cycle: i, dur: c.b * 60}); }
+    var ps = this.playlistState(), music = null;
+    if (ps.kind === 'ok') {
+      music = this.makeQueue(ps.pl.tracks, st.shuffle ? -1 : 0, st.shuffle, 'all', now % 9973);
+      music.userPaused = false; music.name = ps.pl.name;
+    }
+    var dndOn = st.platform === 'android' && st.dnd && st.dndAccess;
+    var snap = Object.assign({}, st.player, {playing: false});
+    var session = {cfg: {f: c.f, b: c.b, r: c.r, name: c.name, dnd: dndOn, awake: st.awake, plName: ps.pl ? ps.pl.name : null, plKind: ps.kind}, phases: phases, idx: 0, endAt: now + phases[0].dur * 1000, paused: false, remMs: 0, emitted: {}, startedAt: now, pausedMs: 0, pauseStart: 0, music: music, dndOwned: dndOn, done: null, recovering: false, snapshot: snap, saved: false};
+    var lg = this.pushLog(st.log, 'Session started: ' + c.r + ' × ' + c.f + '/' + c.b + (music ? ', music: ' + music.name : ', timer only') + (dndOn ? ', DND on (app-owned)' : ''));
+    if (st.player.playing) lg = this.pushLog(lg, 'Standalone playback stopped; queue position saved');
+    this.setState({session: session, player: snap, route: 'active', sheet: null, heroHidden: false, log: lg, announce: 'Focus started. Cycle 1 of ' + c.r + '.'});
+  }
+  endSession(reason, toRoute) {
+    var st = this.state, s = st.session; if (!s) return;
+    var lg = this.pushLog(st.log, reason + (s.dndOwned ? ' DND restored (app-owned only).' : '') + ' Screen-awake released.');
+    var patch = {session: null, route: toRoute || 'setup', sheet: null, player: Object.assign({}, s.snapshot, {playing: false}), announce: reason};
+    if (!s.done && !s.saved) { var rec = this.withRecord(s, Date.now(), false); if (rec) { patch.history = rec; patch.histMode = 'live'; lg = this.pushLog(lg, 'Saved to Progress: ' + this.focusMinutes(s, Date.now()) + ' focus min (stopped)'); } }
+    patch.log = lg;
+    this.setState(patch);
+  }
+  mutSession(fn) { var s = this.state.session; if (!s) return; s = Object.assign({}, s, {emitted: Object.assign({}, s.emitted), music: s.music ? Object.assign({}, s.music) : null}); var extra = fn(s) || {}; this.setState(Object.assign({session: s}, extra)); }
+
+  renderVals() {
+    var self = this, st = this.state, now = st.now;
+    var t = Object.assign({}, THEMES[st.theme]);
+    t.bw = t.hc ? '2px' : '1px';
+    t.shadow = t.hc ? 'none' : (t.dark ? '0 1px 0 rgba(255,255,255,0.03)' : '0 1px 2px rgba(20,30,20,0.05), 0 4px 14px rgba(20,30,20,0.05)');
+    t.shadowLg = t.hc ? 'none' : (t.dark ? '0 10px 30px rgba(0,0,0,0.45)' : '0 2px 4px rgba(20,30,20,0.05), 0 12px 32px rgba(20,30,20,0.10)');
+    t.heroBorder = t.hc ? '2px solid ' + t.outline : '0';
+    t.scrim = t.dark ? 'rgba(0,0,0,0.7)' : 'rgba(16,20,16,0.45)';
+    var sc = st.textScale;
+    function px(n){ return Math.round(n * sc) + 'px'; }
+    var ts = {title: px(28), titleLh: px(34), heading: px(20), headingLh: px(26), body: px(16), bodyLh: px(24), label: px(14), labelLh: px(20), caption: px(12), captionLh: px(18)};
+    var set = function(p){ return function(){ self.setState(p); }; };
+
+    var s = st.session, active = !!s && st.route === 'active';
+    var portrait = PORT[st.portW], land = LAND[st.landW];
+    var landscapeActive = active && st.orient !== 'portrait';
+    var fr = landscapeActive ? land : portrait;
+    var frame = {w: fr.w, h: fr.h, r: landscapeActive ? 36 : 44, label: fr.label + (active ? (st.orient === 'portrait' ? ' · portrait fallback' : (st.orient === 'landscape-left' ? ' · landscape, rotated left' : ' · landscape, rotated right')) : ''), camX: '50%', camY: '8px', note: ''};
+    if (landscapeActive) { frame.camY = 'calc(50% - 5px)'; frame.camX = st.orient === 'landscape-left' ? '8px' : 'calc(100% - 18px)'; frame.note = 'Active session: no bottom nav, no library. The clock sits on a raised "desk clock" plate; the segmented bar shows the whole session. Both landscape directions are allowed and the safe inset follows the camera side.'; }
+    else if (active) { frame.note = 'Portrait fallback for when the OS or a large window prevents rotation: everything stacks, controls stay visible and the view scrolls.'; }
+    else { frame.note = 'Opening the app lands on Focus with a one-tap Quick start using your last valid setup. Android app-shortcut and iOS Quick Action variants are in the handoff.'; }
+    var pad = fr.w < 360 ? 16 : 20;
+
+    var R = {shell: !active && st.route !== 'player', setup: st.route === 'setup' && !active, progress: st.route === 'progress' && !active, music: st.route === 'music', playlist: st.route === 'playlist', settings: st.route === 'settings', player: st.route === 'player' && !active, active: active};
+
+    // ---- history / progress
+    var H = st.history, days = H.days.length ? H.days : null;
+    var todayMin = days ? days[0] : 0;
+    var todaySessions = H.sessions.filter(function(x){ return x.when.indexOf('Today') === 0; }).length;
+    var streak = 0, best = 0, run = 0;
+    if (days) {
+      var startI = days[0] > 0 ? 0 : 1;
+      for (var si = startI; si < days.length && days[si] > 0; si++) streak++;
+      for (var bi = days.length - 1; bi >= 0; bi--) { run = days[bi] > 0 ? run + 1 : 0; if (run > best) best = run; }
+    }
+    var weekTotal = 0; if (days) for (var wi = 0; wi < 7; wi++) weekTotal += days[wi];
+    var prevWeek = 0; if (days) for (var pw = 7; pw < 14; pw++) prevWeek += days[pw];
+    var today = {hasStreak: streak > 0, streak: streak + (streak === 1 ? ' day' : ' days'), streakAria: streak + ' day focus streak',
+      title: todayMin ? minsLabel(todayMin) + ' focused today' : (days ? 'No focus yet today' : 'Your progress lives here'),
+      sub: todayMin ? todaySessions + ' session' + (todaySessions === 1 ? '' : 's') + ' · ' + minsLabel(weekTotal) + ' this week' : (days ? 'Streak ' + streak + ' days · ' + minsLabel(weekTotal) + ' this week' : 'Finish a session to start your map')};
+
+    var dow0 = (new Date(now).getDay() + 6) % 7;
+    var lvl = [t.surfaceAlt, mix(t.primary, t.surface, 0.3), mix(t.primary, t.surface, 0.55), mix(t.primary, t.surface, 0.8), t.primary];
+    function level(v){ return v <= 0 ? 0 : v <= 60 ? 1 : v <= 120 ? 2 : v <= 200 ? 3 : 4; }
+    var cellBorder = t.hc ? '1px solid ' + t.outline : '0';
+    var cells = [], months = [], active12 = 0;
+    for (var col = 0; col < 12; col++) {
+      var firstOff = (11 - col) * 7 + dow0;
+      var md = new Date(now - firstOff * 86400000);
+      var prevMd = new Date(now - (firstOff + 7) * 86400000);
+      months.push({l: col === 0 || md.getMonth() !== prevMd.getMonth() ? MON[md.getMonth()] : ''});
+      for (var row = 0; row < 7; row++) {
+        var off = (11 - col) * 7 + (dow0 - row);
+        if (off < 0 || !days) { cells.push({c: off < 0 ? 'transparent' : lvl[0], border: off < 0 ? '0' : cellBorder}); continue; }
+        var v = days[off] || 0; if (v > 0) active12++;
+        cells.push({c: lvl[level(v)], border: cellBorder});
+      }
+    }
+    var bars = [], chartMax = 0, vals = [], labels = [];
+    if (st.chartRange === 'week') {
+      for (var d7 = 6; d7 >= 0; d7--) { vals.push(days ? days[d7] : 0); labels.push(d7 === 0 ? 'Today' : DOW[((dow0 - d7) % 7 + 7) % 7]); }
+    } else {
+      for (var w12 = 11; w12 >= 0; w12--) { var sum = 0; for (var k7 = 0; k7 < 7; k7++) sum += days ? (days[w12 * 7 + k7] || 0) : 0; vals.push(sum); labels.push(w12 === 0 ? 'Now' : (w12 % 3 === 0 ? '-' + w12 + 'w' : '')); }
+    }
+    vals.forEach(function(v){ if (v > chartMax) chartMax = v; });
+    var niceMax = Math.max(60, Math.ceil(chartMax / 60) * 60);
+    var selIdx = Math.min(vals.length - 1, st.chartRange === 'week' ? (st.chartSel != null ? st.chartSel : 6) : (st.chartSel != null ? st.chartSel : 11));
+    if (selIdx < 0) selIdx = vals.length - 1;
+    var avg = vals.length ? Math.round(vals.reduce(function(a, b){ return a + b; }, 0) / vals.length) : 0;
+    bars = vals.map(function(v, i){
+      var h = Math.round(v / niceMax * 144), sel = i === selIdx, isNow = i === vals.length - 1;
+      return {h: h, val: shortMins(v), label: labels[i], sel: sel, w: st.chartRange === 'week' ? '70%' : '80%', tipBottom: h + 6,
+        c: sel ? t.primary : mix(t.primary, t.surface, isNow ? 0.6 : 0.4), border: t.hc ? '1px solid ' + t.outline : '0',
+        lw: isNow ? '700' : '500', lc: isNow ? t.textPrimary : t.textSecondary,
+        aria: (st.chartRange === 'week' ? (labels[i] === 'Today' ? 'Today' : labels[i]) : (isNow ? 'This week' : (vals.length - 1 - i) + ' weeks ago')) + ', ' + minsLabel(v) + ' focus',
+        pick: function(){ self.setState({chartSel: i}); }};
+    });
+    var stats = [
+      {label: 'Today', value: shortMins(todayMin), note: todaySessions + ' session' + (todaySessions === 1 ? '' : 's'), hero: true},
+      {label: 'This week', value: shortMins(weekTotal), note: prevWeek ? (weekTotal >= prevWeek ? '+' : '−') + shortMins(Math.abs(weekTotal - prevWeek)) + ' vs last week' : 'First week'},
+      {label: 'Streak', value: streak + (streak === 1 ? ' day' : ' days'), note: 'Best ' + best + ' days'},
+      {label: 'Active days', value: active12 + ' / 84', note: 'Last 12 weeks'}
+    ].map(function(x){ return Object.assign(x, {bg: x.hero ? t.primary : t.surface, fg: x.hero ? t.onPrimary : t.textPrimary, sub: x.hero ? t.onPrimary : t.textSecondary, border: x.hero ? t.heroBorder : t.bw + ' solid ' + t.divider, px: px(26)}); });
+    var ghost = []; for (var gi = 0; gi < 21; gi++) ghost.push({c: gi === 9 || gi === 10 || gi === 16 ? lvl[gi === 10 ? 3 : 1] : lvl[0]});
+    var prog = {empty: !days, has: !!days, stats: stats, cols: fr.w < 360 || sc > 1.4 ? 1 : 2, cells: cells, months: months, legend: lvl.map(function(c){ return {c: c, border: cellBorder}; }), ghost: ghost,
+      mapAria: 'Activity map, last 12 weeks: focus on ' + active12 + ' of 84 days. Darker squares mean more focus minutes.',
+      bars: bars, barGap: st.chartRange === 'week' ? 6 : 3, axisTop: shortMins(niceMax), axisMid: shortMins(niceMax / 2),
+      chartSummary: st.chartRange === 'week' ? 'Last 7 days · average ' + minsLabel(avg) + ' a day' : 'Weekly totals · average ' + minsLabel(avg) + ' a week',
+      ranges: [['week', '7 days'], ['weeks', '12 weeks']].map(function(r){ var a = st.chartRange === r[0]; return {label: r[1], active: a, bg: a ? t.surface : 'transparent', fg: a ? t.textPrimary : t.textSecondary, border: a && t.hc ? '2px solid ' + t.outline : '0', pick: function(){ self.setState({chartRange: r[0], chartSel: null}); }}; }),
+      recent: H.sessions.map(function(x){ return {label: x.label, when: x.when, status: x.status, min: shortMins(x.min), done: x.done, stopped: !x.done, iconC: x.done ? t.primary : t.textSecondary}; })};
+
+    // ---- setup
+    var c = this.cfgValues();
+    var hourNow = new Date(now).getHours();
+    var greeting = (hourNow < 12 ? 'Good morning' : hourNow < 18 ? 'Good afternoon' : 'Good evening') + ' · ' + DOW[dow0] + ' ' + new Date(now).getDate() + ' ' + MON[new Date(now).getMonth()];
+    var presets = [{id: 'classic', title: 'Classic', big: '25/5', sub: 'min · focus/break'}, {id: 'deep', title: 'Deep Focus', big: '50/10', sub: 'min · focus/break'}, {id: 'custom', title: 'Custom', big: st.preset === 'custom' && c.valid ? c.f + '/' + c.b : 'Your own', sub: st.preset === 'custom' ? 'min · focus/break' : 'set minutes'}].map(function(p){
+      var sel = st.preset === p.id;
+      return Object.assign(p, {selected: sel, pick: function(){ self.setState({preset: p.id}); }, aria: p.title + ', ' + p.big.replace('/', ' minutes focus, ') + (p.big.indexOf('/') > 0 ? ' minutes break' : ''),
+        border: sel ? '2px solid ' + t.primary : t.bw + ' solid ' + (t.hc ? t.outline : t.divider), titleColor: sel ? t.primary : t.textSecondary, bigPx: p.big.length > 6 ? px(18) : px(24)});
+    });
+    function stepper(k, label, unit, lo, hi) {
+      var r = c.v[k], raw = st.inputs[k];
+      var cur = isNaN(parseInt(raw, 10)) ? lo : parseInt(raw, 10);
+      var decDis = cur <= lo, incDis = cur >= hi;
+      return {id: 'in-' + k, label: label, unit: unit, value: raw, hasError: !r.ok,
+        border: r.ok ? t.outline : t.error, hint: r.ok ? 'Allowed ' + lo + '–' + hi + ' ' + unit : r.err, hintColor: r.ok ? t.textSecondary : t.error, hintWeight: r.ok ? '400' : '600',
+        decDis: decDis, incDis: incDis, decFg: decDis ? t.textSecondary : t.textPrimary, incFg: incDis ? t.textSecondary : t.textPrimary, decStyle: decDis ? 'dashed' : 'solid', incStyle: incDis ? 'dashed' : 'solid',
+        dec: function(){ var v = Math.max(lo, Math.min(hi, cur - 1)); var ins = Object.assign({}, st.inputs); ins[k] = String(v); self.setState({inputs: ins}); },
+        inc: function(){ var v = Math.max(lo, Math.min(hi, cur + 1)); var ins = Object.assign({}, st.inputs); ins[k] = String(v); self.setState({inputs: ins}); },
+        onInput: function(e){ var ins = Object.assign({}, self.state.inputs); ins[k] = e.target.value.slice(0, 4); self.setState({inputs: ins}); }};
+    }
+    var customSteppers = [stepper('focus', 'Focus length', 'minutes', 1, 180), stepper('brk', 'Break length', 'minutes', 1, 60)];
+    var rep = stepper('rep', 'Cycles', 'cycles', 1, 20);
+    var ps = this.playlistState();
+    var hero = {ends: '', big: '—', unit: '', detail: '', markers: [], more: '', cta: 'Start focus', short: 'focus', aria: '', bigPx: px(44)};
+    var cyclePreview = [];
+    if (c.valid) {
+      var tot = c.r * (c.f + c.b), end = new Date(now + tot * 60000);
+      hero.ends = 'Ends ~' + pad2(end.getHours()) + ':' + pad2(end.getMinutes());
+      hero.big = c.f + ' + ' + c.b; hero.unit = 'min focus + break';
+      hero.detail = c.r + ' cycle' + (c.r > 1 ? 's' : '') + ' · ' + tot + ' min total · ' + (c.r * c.f) + ' min focus · ' + (ps.kind === 'ok' ? ps.pl.name : 'timer only');
+      for (var mi = 0; mi < Math.min(8, c.r); mi++) hero.markers.push({i: mi});
+      hero.more = c.r > 8 ? '+' + (c.r - 8) : '';
+      hero.cta = 'Start ' + c.name + ' · ' + c.f + '/' + c.b; hero.short = c.name + ' ' + c.f + '/' + c.b;
+      hero.aria = 'Start focus now: ' + c.name + ', ' + c.f + ' minutes focus, ' + c.b + ' minutes break, ' + c.r + ' cycles, ' + tot + ' minutes total, ends around ' + pad2(end.getHours()) + ':' + pad2(end.getMinutes());
+      var unitW = Math.max(2, Math.min(18, Math.floor(((fr.w - 2 * pad - 32) / c.r - 6) / (c.f + c.b) * 100) / 100));
+      for (var cp = 0; cp < c.r; cp++) cyclePreview.push({fw: Math.max(6, Math.round(c.f * unitW)), bw: Math.max(3, Math.round(c.b * unitW))});
+      rep.hint = rep.hasError ? rep.hint : c.r + ' × (' + c.f + ' focus + ' + c.b + ' break) = ' + tot + ' min. Ends with a break.';
+    } else {
+      hero.detail = 'Fix the highlighted value below to start.'; hero.cta = 'Can\'t start yet'; hero.aria = 'Start unavailable: fix the highlighted value below';
+    }
+    var startBlocked = !c.valid;
+    hero.btnBg = startBlocked ? 'transparent' : t.onPrimary; hero.btnFg = startBlocked ? t.onPrimary : t.primary; hero.btnBorder = startBlocked ? '2px dashed ' + t.onPrimary : '0';
+    hero.iconBg = startBlocked ? 'transparent' : t.primary; hero.iconFg = startBlocked ? t.onPrimary : t.onPrimary;
+    var plSel = {hasList: ps.kind === 'ok', color: t.textSecondary};
+    if (ps.kind === 'none') plSel.value = 'None · timer only';
+    else if (ps.kind === 'missing') { plSel.value = 'Selected playlist was deleted · starts timer-only'; plSel.color = t.error; }
+    else if (ps.kind === 'empty') { plSel.value = ps.pl.name + ' is empty · starts timer-only'; plSel.color = t.error; }
+    else if (ps.kind === 'unplayable') { plSel.value = ps.pl.name + ': no playable files · starts timer-only'; plSel.color = t.error; }
+    else plSel.value = ps.pl.name + ' · ' + ps.avail + ' playable' + (st.shuffle ? ' · shuffle' : '');
+
+    var swv = {};
+    [['shuffle', st.shuffle], ['dnd', st.dnd && (st.dndAccess || st.platform !== 'android')], ['awake', st.awake], ['cue', st.cueOn], ['haptic', st.haptic], ['hist', st.keepHistory]].forEach(function(p){ var on = p[1]; swv[p[0] + 'C'] = on ? t.primary : t.outline; swv[p[0] + 'Bg'] = on ? t.primary : t.surfaceAlt; swv[p[0] + 'L'] = on ? '24px' : '4px'; swv[p[0] + 'K'] = on ? t.onPrimary : t.outline; });
+    var isAndroid = st.platform === 'android';
+    var dndStatus = !isAndroid ? 'iOS: turn on a Focus yourself in Control Centre. FocusFlow cannot switch it.' : (!st.dndAccess ? (st.dnd ? 'Needs access' : 'Off · needs one-time access') : (st.dnd ? 'On during the session, including breaks and pauses' : 'Off · access granted'));
+    var awakeStatus = st.awake ? 'On while a session runs' : 'Off · screen may sleep';
+    var cta = startBlocked ? {bg: t.surfaceAlt, fg: t.textSecondary, border: '2px dashed ' + t.outline} : {bg: t.primary, fg: t.onPrimary, border: '0'};
+
+    // ---- library
+    var q = st.search.trim().toLowerCase();
+    var sorted = st.tracks.slice().sort(function(a, b){ var x = self.tTitle(a).toLowerCase(), y = self.tTitle(b).toLowerCase(); if (x < y) return -1; if (x > y) return 1; var ax = self.tArtist(a).toLowerCase(), bx = self.tArtist(b).toLowerCase(); if (ax !== bx) return ax < bx ? -1 : 1; return a.id < b.id ? -1 : 1; });
+    var filtered = sorted.filter(function(tr){ return !q || self.tTitle(tr).toLowerCase().indexOf(q) >= 0 || self.tArtist(tr).toLowerCase().indexOf(q) >= 0; });
+    var curStand = this.curId(st.player);
+    var tileTones = [mix(t.primary, t.surface, 0.18), mix(t.brk, t.surface, 0.18), mix(t.primary, t.surface, 0.32), mix(t.brk, t.surface, 0.3)];
+    var songRows = filtered.map(function(tr, idx){
+      var okk = self.ok(tr), title = self.tTitle(tr), artist = self.tArtist(tr);
+      var cur = tr.id === curStand;
+      return {title: title, initial: title.charAt(0).toUpperCase(), sub: okk ? (cur ? 'Now playing · ' : '') + artist + ' · ' + mmss(tr.dur) : 'Unavailable · ' + self.statusText(tr),
+        titleColor: okk ? t.textPrimary : t.textSecondary, subColor: okk ? t.textSecondary : t.error, bg: cur ? t.surfaceAlt : 'transparent',
+        tileBg: cur ? t.primary : (okk ? tileTones[idx % 4] : t.surfaceAlt), tileFg: cur ? t.onPrimary : (okk ? t.textPrimary : t.textSecondary),
+        aria: okk ? 'Play ' + title + ' by ' + artist + ', ' + mmss(tr.dur) + (cur ? ', now playing' : '') : title + ', unavailable: ' + self.statusText(tr),
+        play: function(){ if (!okk) { self.toast(title + ' is unavailable: ' + self.statusText(tr).toLowerCase() + '.'); return; } var ids = filtered.map(function(x){ return x.id; }); var p = self.makeQueue(ids, ids.indexOf(tr.id), self.state.player.shuffle, self.state.player.repeat, Date.now() % 9973); self.setState({player: p, log: self.pushLog(self.state.log, 'Standalone: play ' + title)}); },
+        more: function(){ self.setState({sheet: 'trackMenu', trackMenu: tr.id}); }};
+    });
+    var unavailable = st.tracks.filter(function(x){ return !self.ok(x); }).length;
+    var lib = {intro: st.library === 'intro', asking: st.library === 'asking', loading: st.library === 'loading', denied: st.library === 'denied', ready: st.library === 'ready', showList: st.library === 'ready',
+      songsTab: st.libTab === 'songs', playlistsTab: st.libTab === 'playlists', partial: unavailable > 0 && !q,
+      partialCopy: unavailable + ' files unavailable: 1 moved or deleted, 1 cloud-only. Playlists keep them so you can relink later.',
+      noResults: !!q && filtered.length === 0, countLabel: filtered.length + (q ? ' of ' + st.tracks.length : '') + ' songs',
+      progress: Math.min(100, Math.round((now - st.scanStart) / 16)) + '%',
+      introCopy: isAndroid ? 'FocusFlow can find MP3s already on this phone, including an SD card. Nothing is uploaded and no files are changed.' : 'On iPhone, choose the MP3 files or folders you want. FocusFlow keeps a link to what you pick; nothing is uploaded.',
+      scanLabel: isAndroid ? 'Scan this phone for music' : 'Choose files'};
+    var libTabs = [['songs', 'Songs'], ['playlists', 'Playlists']].map(function(p){ var a = st.libTab === p[0]; return {label: p[1], active: a, pick: set({libTab: p[0]}), bg: a ? t.surface : 'transparent', weight: a ? '700' : '500', border: a && t.hc ? '2px solid ' + t.outline : '0', shadow: a ? t.shadow : 'none'}; });
+    function plMeta(pl) { var d = 0, un = 0; pl.tracks.forEach(function(id){ var tr = self.track(id); if (self.ok(tr)) d += tr.dur; else un++; }); return pl.tracks.length ? pl.tracks.length + ' tracks · ' + durLabel(d) + (un ? ' · ' + un + ' unavailable' : '') : 'Empty'; }
+    var plRows = st.playlists.map(function(pl){ var m = plMeta(pl); var tiles = [0,1,2,3].map(function(i){ return {c: i < pl.tracks.length ? tileTones[(i + pl.name.length) % 4] : t.surface}; }); return {name: pl.name, sub: m, tiles: tiles, aria: 'Open playlist ' + pl.name + ', ' + m, open: set({route: 'playlist', openPl: pl.id, renaming: false})}; });
+
+    // ---- playlist detail
+    var opl = null; st.playlists.forEach(function(p){ if (p.id === st.openPl) opl = p; });
+    function updatePl(fn) { var pls = self.state.playlists.map(function(p){ return p.id === self.state.openPl ? fn(Object.assign({}, p, {tracks: p.tracks.slice()})) : p; }); self.setState({playlists: pls}); }
+    function nameErr(name, exceptId) {
+      var n = name.trim(); if (!n) return 'Enter a name (1–80 characters).';
+      if (n.length > 80) return 'Use 80 characters or fewer.';
+      for (var i = 0; i < st.playlists.length; i++) if (st.playlists[i].id !== exceptId && st.playlists[i].name.toLowerCase() === n.toLowerCase()) return 'A playlist named “' + st.playlists[i].name + '” already exists.';
+      return '';
+    }
+    var pd = {name: opl ? opl.name : '', meta: opl ? plMeta(opl) : '', empty: !opl || !opl.tracks.length, hasTracks: !!opl && opl.tracks.length > 0, renaming: st.renaming, notRenaming: !st.renaming};
+    var rErr = nameErr(st.renameVal, st.openPl);
+    pd.renameBad = !!rErr; pd.renameHint = rErr || (st.renameVal.trim().length + ' / 80 · names are unique, ignoring case'); pd.renameHintColor = rErr ? t.error : t.textSecondary; pd.renameBorder = rErr ? t.error : t.outline;
+    pd.saveBg = rErr ? t.surfaceAlt : t.primary; pd.saveFg = rErr ? t.textSecondary : t.onPrimary; pd.saveBorder = rErr ? '2px dashed ' + t.outline : '0';
+    pd.playBg = pd.empty ? t.surfaceAlt : t.primary; pd.playFg = pd.empty ? t.textSecondary : t.onPrimary; pd.playBorder = pd.empty ? '2px dashed ' + t.outline : '0'; pd.playLabel = pd.empty ? 'Add tracks to play' : 'Play';
+    var pdRows = opl ? opl.tracks.map(function(id, i){
+      var tr = self.track(id), okk = self.ok(tr), n = opl.tracks.length, title = self.tTitle(tr);
+      var dragging = st.dragId === id;
+      function move(to) { updatePl(function(p){ var a = p.tracks; var x = a.splice(i, 1)[0]; a.splice(to, 0, x); return p; }); self.setState({announce: title + ' moved to position ' + (to + 1) + ' of ' + n + '.'}); }
+      return {pos: i + 1, title: title, sub: okk ? self.tArtist(tr) + ' · ' + mmss(tr.dur) : 'Unavailable · ' + self.statusText(tr) + ' · kept for relink',
+        titleColor: okk ? t.textPrimary : t.textSecondary, subColor: okk ? t.textSecondary : t.error,
+        bg: dragging ? t.surfaceAlt : t.surface, borderStyle: dragging ? 'dashed' : 'solid', borderColor: dragging ? t.primary : (t.hc ? t.outline : t.divider),
+        upDis: i === 0, downDis: i === n - 1, upFg: i === 0 ? t.divider : t.textPrimary, downFg: i === n - 1 ? t.divider : t.textPrimary,
+        up: function(){ if (i > 0) move(i - 1); }, down: function(){ if (i < n - 1) move(i + 1); },
+        remove: function(){ updatePl(function(p){ p.tracks.splice(i, 1); return p; }); self.toast('Removed ' + title + ' from playlist. The file is untouched.'); },
+        dragStart: function(e){ try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); } catch (x) {} self.setState({dragId: id}); },
+        dragOver: function(e){ e.preventDefault(); },
+        drop: function(e){ e.preventDefault(); var from = self.state.dragId; if (!from || from === id) return; updatePl(function(p){ var a = p.tracks, fi = a.indexOf(from); a.splice(fi, 1); a.splice(a.indexOf(id) + (fi <= i ? 1 : 0), 0, from); return p; }); self.setState({dragId: null}); },
+        dragEnd: function(){ self.setState({dragId: null}); }};
+    }) : [];
+    var addRows = opl ? sorted.filter(function(tr){ return opl.tracks.indexOf(tr.id) < 0; }).map(function(tr){ var okk = self.ok(tr); return {title: self.tTitle(tr), sub: okk ? self.tArtist(tr) + ' · ' + mmss(tr.dur) : 'Unavailable · ' + self.statusText(tr), checked: !!st.addSel[tr.id], toggle: function(){ var a = Object.assign({}, self.state.addSel); a[tr.id] = !a[tr.id]; self.setState({addSel: a}); }}; }) : [];
+    var nSel = 0; for (var k in st.addSel) if (st.addSel[k]) nSel++;
+    var add = {rows: addRows, none: addRows.length === 0, noneCopy: st.library === 'ready' ? 'Every song in your library is already in this playlist.' : 'Scan or import music first to add tracks.', disabled: nSel === 0,
+      btnLabel: nSel ? 'Add ' + nSel + ' track' + (nSel > 1 ? 's' : '') : 'Select tracks to add', btnBg: nSel ? t.primary : t.surfaceAlt, btnFg: nSel ? t.onPrimary : t.textSecondary, btnBorder: nSel ? '0' : '2px dashed ' + t.outline};
+    var nErr = nameErr(st.newName, null);
+    var np = {bad: !!nErr, hint: nErr || (st.newName.trim().length + ' / 80'), hintColor: nErr ? (st.newName ? t.error : t.textSecondary) : t.textSecondary, border: nErr && st.newName ? t.error : t.outline, btnBg: nErr ? t.surfaceAlt : t.primary, btnFg: nErr ? t.textSecondary : t.onPrimary, btnBorder: nErr ? '2px dashed ' + t.outline : '0'};
+
+    // ---- standalone player
+    var p = st.player, ctr = this.track(this.curId(p));
+    var pl = {title: ctr ? this.tTitle(ctr) : 'Nothing playing', artist: ctr ? this.tArtist(ctr) : '', dur: ctr ? ctr.dur : 0, pos: Math.floor(p.pos), posStr: mmss(p.pos), durStr: ctr ? mmss(ctr.dur) : '0:00', playing: p.playing, paused: !p.playing, toggleLabel: p.playing ? 'Pause' : 'Play', msg: p.msg, hasMsg: !!p.msg,
+      initial: ctr ? this.tTitle(ctr).charAt(0).toUpperCase() : '♪',
+      shuffle: p.shuffle, shLabel: p.shuffle ? 'on' : 'off', shBg: p.shuffle ? t.primary : 'transparent', shFg: p.shuffle ? t.onPrimary : t.textPrimary, shBorder: p.shuffle ? t.primary : t.outline,
+      repeatLabel: p.repeat === 'off' ? 'off' : (p.repeat === 'all' ? 'all' : 'one'), rpBg: p.repeat !== 'off' ? t.primary : 'transparent', rpFg: p.repeat !== 'off' ? t.onPrimary : t.textPrimary, rpBorder: p.repeat !== 'off' ? t.primary : t.outline};
+    var mini = {show: !!ctr && !active, title: pl.title, initial: pl.initial, sub: (p.playing ? 'Playing · ' : 'Paused · ') + pl.artist, playing: p.playing, paused: !p.playing, toggleLabel: p.playing ? 'Pause ' + pl.title : 'Play ' + pl.title};
+    var qRows = p.order.map(function(oi, n){ var tr = self.track(p.queue[oi]), cur = n === p.i, okk = self.ok(tr); return {n: n + 1, title: self.tTitle(tr), sub: okk ? self.tArtist(tr) + ' · ' + mmss(tr.dur) : 'Unavailable · skipped', current: cur ? 'true' : 'false', unavailable: !okk, weight: cur ? '700' : '400', bg: cur ? t.surfaceAlt : 'transparent', fg: okk ? t.textPrimary : t.textSecondary, border: cur ? t.bw + ' solid ' + t.primary : '0', jump: function(){ self.setState({player: Object.assign({}, self.state.player, {i: n, pos: 0, playing: true, msg: ''})}); }}; });
+    var qv = {rows: qRows, meta: p.order.length + ' in queue · shuffle ' + pl.shLabel + ' · repeat ' + pl.repeatLabel};
+
+    var tmTrack = this.track(st.trackMenu);
+    var tm = {title: tmTrack ? this.tTitle(tmTrack) : '', sub: tmTrack ? (this.ok(tmTrack) ? this.tArtist(tmTrack) + ' · ' + mmss(tmTrack.dur) : 'Unavailable · ' + this.statusText(tmTrack)) : '', ok: this.ok(tmTrack),
+      play: function(){ var ids = filtered.map(function(x){ return x.id; }); self.setState({player: self.makeQueue(ids, ids.indexOf(st.trackMenu), self.state.player.shuffle, self.state.player.repeat, 11), sheet: null}); },
+      targets: st.playlists.map(function(x){ var has = x.tracks.indexOf(st.trackMenu) >= 0; return {name: x.name, has: has, note: has ? 'Already added' : 'Add', fg: has ? t.textSecondary : t.textPrimary, style: has ? 'dashed' : 'solid', add: function(){ var pls = self.state.playlists.map(function(y){ return y.id === x.id ? Object.assign({}, y, {tracks: y.tracks.concat([st.trackMenu])}) : y; }); self.setState({playlists: pls, sheet: null}); self.toast('Added to ' + x.name + '.'); }}; })};
+
+    // ---- active session
+    var act = {markers: []};
+    if (s) {
+      var ph = s.phases[s.idx], rms = s.done ? 0 : this.remMs(s, now), secsLeft = Math.max(0, Math.ceil(rms / 1000));
+      var isLast = s.idx === s.phases.length - 1;
+      var warn = !s.done && secsLeft >= 1 && secsLeft <= 5;
+      var nextKind = isLast ? 'Complete' : (ph.kind === 'focus' ? 'Break' : 'Focus');
+      var phaseColor = s.done ? t.primary : (ph.kind === 'focus' ? t.focus : t.brk);
+      var mode = !landscapeActive ? 'port' : (fr.w >= 1000 ? 'split' : 'land');
+      var hrs = secsLeft >= 3600;
+      var chars = hrs ? 4.4 : 3.1;
+      var timerPx;
+      if (mode === 'land') timerPx = Math.min(160, fr.h - 262, (fr.w - 140) / chars);
+      else if (mode === 'split') timerPx = Math.min(160, (fr.w * 0.6 - 80) / chars);
+      else timerPx = Math.min(130, (fr.w - 80) / chars);
+      timerPx = Math.max(64, Math.floor(timerPx));
+      var phFrac = s.done ? 1 : Math.min(1, Math.max(0, 1 - rms / (ph.dur * 1000)));
+      var camLeft = landscapeActive && st.orient === 'landscape-left', camRight = landscapeActive && st.orient === 'landscape-right';
+      var mm = s.music, mtr = mm ? this.track(this.curId(mm)) : null;
+      var musicText = 'Timer only · no playlist';
+      if (s.cfg.plKind !== 'ok' && s.cfg.plKind !== 'none') musicText = 'Timer only · playlist unavailable';
+      var blocked = false, btnText = '', btnLabel = '';
+      if (mm && mtr) {
+        var nm = this.tTitle(mtr) + ' · ' + this.tArtist(mtr);
+        if (s.done) musicText = 'Music stopped';
+        else if (s.paused) { musicText = nm + ' · paused with timer'; blocked = true; }
+        else if (s.recovering) { musicText = nm + ' · waiting for you'; blocked = true; }
+        else if (ph.kind === 'break') { musicText = isLast ? 'Music finished for this session' : nm + ' · paused for break'; blocked = true; }
+        else if (warn) { musicText = 'Music paused for cue'; blocked = true; }
+        else if (mm.userPaused) musicText = nm + ' · paused by you';
+        else if (mm.playing === false) musicText = mm.msg || 'No playable tracks';
+        else musicText = '♪ ' + nm;
+        btnText = blocked ? 'Music off' : (mm.userPaused ? 'Resume music' : 'Pause music');
+        btnLabel = blocked ? 'Music unavailable during break, cue or pause' : btnText;
+      }
+      var badges = [];
+      if (s.dndOwned && !s.recovering) badges.push({label: 'Do Not Disturb on'});
+      if (s.cfg.awake) badges.push({label: 'Screen stays on'});
+      var focusDone = 0; for (var fi = 0; fi < s.phases.length; fi++) if (s.phases[fi].kind === 'focus' && (fi < s.idx || s.done)) focusDone++;
+      var markers = [];
+      for (var cy = 1; cy <= Math.min(8, s.cfg.r); cy++) {
+        var fIdx = (cy - 1) * 2, frac;
+        if (s.done || s.idx > fIdx + 1) frac = 1; else if (s.idx < fIdx) frac = 0;
+        else { var fdur = s.phases[fIdx].dur, bdur = s.phases[fIdx + 1].dur; frac = s.idx === fIdx ? (phFrac * fdur) / (fdur + bdur) : (fdur + phFrac * bdur) / (fdur + bdur); }
+        var pct = Math.round(frac * 100);
+        markers.push({ring: frac > 0 ? t.primary : t.outline, fill: frac >= 1 ? t.primary : (frac > 0 ? 'conic-gradient(' + phaseColor + ' ' + pct + '%, transparent 0)' : 'transparent')});
+      }
+      var totalDur = 0, elapsed = 0;
+      var segs = s.phases.map(function(sp, i){ totalDur += sp.dur; var f = s.done || i < s.idx ? 1 : (i === s.idx ? phFrac : 0); elapsed += f * sp.dur; var cur = i === s.idx && !s.done; return {dur: sp.dur, pct: Math.round(f * 100) + '%', c: cur && warn ? t.warning : (sp.kind === 'focus' ? t.focus : t.brk), border: cur ? '1.5px solid ' + (sp.kind === 'focus' ? t.focus : t.brk) : (t.hc ? '1px solid ' + t.outline : '0')}; });
+      act = {isFocus: !s.done && ph.kind === 'focus', isBreak: !s.done && ph.kind === 'break', isDone: !!s.done,
+        phaseLabel: s.done ? 'Complete' : this.phaseName(ph, s), phaseLower: s.done ? 'session' : this.phaseName(ph, s).toLowerCase(),
+        cycleLabel: 'Cycle ' + ph.cycle + ' of ' + s.cfg.r, paused: s.paused, running: !s.paused, pauseLabel: s.paused ? 'Resume' : 'Pause',
+        warn: warn, noWarn: !warn, warnLabel: nextKind + ' in ' + secsLeft + 's', time: clock(secsLeft),
+        subline: s.done ? 'All done' : (s.paused ? 'Paused · tap Resume to continue' : (ph.kind === 'focus' ? 'Stay with it' : 'Stretch, sip, look away') + ' · ' + Math.round(100 * elapsed / totalDur) + '% of session'),
+        a11yTime: Math.floor(secsLeft / 60) + ' minutes ' + (secsLeft % 60) + ' seconds left in ' + (s.done ? 'session' : this.phaseName(ph, s)),
+        timerPx: timerPx, timerColor: t.textPrimary, segs: segs, sessPct: Math.round(100 * elapsed / totalDur), markers: markers,
+        phaseColor: phaseColor, chipBorder: (t.hc ? '2px' : '1.5px') + ' solid ' + phaseColor, cardBorder: t.hc ? '2px solid ' + t.outline : t.bw + ' solid ' + t.divider,
+        next: s.done ? 'All cycles done' : (isLast ? 'Next: session complete' : 'Next: ' + (ph.kind === 'focus' ? 'Break · ' + s.cfg.b + ' min' : 'Focus · ' + s.cfg.f + ' min (cycle ' + (ph.cycle + 1) + ')')),
+        music: musicText, hasMusic: !!(mm && mtr) && !s.done, musicBlocked: blocked, musicBtnText: btnText, musicBtnLabel: btnLabel, musicBtnFg: blocked ? t.textSecondary : t.primary, musicBtnStyle: blocked ? 'dashed' : 'solid',
+        badges: badges, stopSaveNote: st.keepHistory ? 'Focus minutes so far are saved to Progress.' : 'History is off, so nothing is saved.',
+        mainDir: mode === 'split' ? 'row' : 'column', sideDir: mode === 'land' ? 'row' : 'column', sideAlign: mode === 'land' ? 'flex-end' : 'stretch', sideW: mode === 'split' ? '340px' : 'auto', ctrlDir: mode === 'split' ? 'column' : 'row',
+        cardMinH: mode === 'port' ? 260 : 0,
+        gap: mode === 'land' ? 10 : 16, padT: mode === 'port' ? 32 : 16, padB: 16, padL: 24 + (camLeft ? 28 : 0), padR: 24 + (camRight ? 28 : 0), focusDone: focusDone};
+    }
+    var done = {stats: [], note: ''};
+    if (s && s.done) {
+      var planned = s.cfg.r * (s.cfg.f + s.cfg.b);
+      var actual = Math.round((s.done.at - s.startedAt) / 1000);
+      done.stats = [{label: 'Focus blocks', value: act.focusDone + ' of ' + s.cfg.r}, {label: 'Planned', value: minsLabel(planned)}, {label: 'Actual', value: actual >= 3600 ? clock(actual) : mmss(actual)}];
+      done.note = (s.saved ? 'Saved to Progress on this phone. ' : (st.keepHistory ? '' : 'History is off, so this session wasn\'t saved. ')) + 'Actual time includes ' + mmss(s.pausedMs / 1000) + ' paused; prototype jumps shorten it. Standalone music will not restart on its own.';
+    }
+
+    // ---- sheets
+    var sheet = st.sheet;
+    if (s && s.recovering && !s.done && !sheet) sheet = 'recovery';
+    var sh = {open: !!sheet, stop: sheet === 'stop', complete: sheet === 'complete', recovery: sheet === 'recovery', playlist: sheet === 'playlist', dndInfo: sheet === 'dndInfo', newPlaylist: sheet === 'newPlaylist', addTracks: sheet === 'addTracks', deletePlaylist: sheet === 'deletePlaylist', reset: sheet === 'reset', clearHistory: sheet === 'clearHistory', queue: sheet === 'queue', trackMenu: sheet === 'trackMenu'};
+    var dialogMode = landscapeActive;
+    sh.align = dialogMode ? 'center' : 'flex-end'; sh.outerPad = dialogMode ? '24px' : '0'; sh.maxW = dialogMode ? '460px' : '100%'; sh.radius = dialogMode ? '28px' : '28px 28px 0 0'; sh.handle = dialogMode ? 'none' : 'block'; sh.border = t.hc ? '2px solid ' + t.outline : '0';
+    var plOptions = [{id: null, name: 'None', sub: 'Timer and cues only'}].concat(st.playlists.map(function(x){ var okc = 0; x.tracks.forEach(function(id){ if (self.ok(self.track(id))) okc++; }); return {id: x.id, name: x.name, sub: !x.tracks.length ? 'Empty · add tracks in Music first' : (!okc ? 'No playable files' : plMeta(x)), dis: !okc}; })).map(function(o){
+      var sel = st.playlistId === o.id;
+      return {name: o.name, sub: o.sub, selected: sel, disabled: !!o.dis, fg: o.dis ? t.textSecondary : t.textPrimary, border: sel ? '2px solid ' + t.primary : t.bw + ' ' + (o.dis ? 'dashed' : 'solid') + ' ' + (t.hc ? t.outline : t.divider), ring: sel ? t.primary : t.outline, dot: sel ? t.primary : 'transparent', pick: function(){ self.setState({playlistId: o.id}); }};
+    });
+    var dndSheet = isAndroid ? {title: 'Do Not Disturb during focus', android: true, ios: false, lines: [{text: 'FocusFlow can switch on Do Not Disturb when a session starts and switch it off when the session ends, including breaks and pauses.'}, {text: 'It never turns off Do Not Disturb you set yourself, and your alarm and priority exceptions still work.'}, {text: 'Android asks for one-time "Do Not Disturb access". If you say no, the timer works as usual.'}]}
+      : {title: 'Use an iPhone Focus', android: false, ios: true, lines: [{text: 'iOS does not let apps switch Focus modes. Before you start, open Control Centre and turn on a Focus such as Work.'}, {text: 'FocusFlow will not pretend it changed anything. The timer, cues and music work either way.'}]};
+
+    // ---- settings
+    var themeCards = THEME_ORDER.map(function(id){ var c2 = THEMES[id], sel = st.theme === id; return {name: c2.name, c: c2, selected: sel, contrast: c2.contrast, aria: c2.name + ' theme, ' + c2.contrast + (sel ? ', selected' : ''), border: sel ? '3px solid ' + t.primary : t.bw + ' solid ' + (t.hc ? t.outline : t.divider), pick: function(){ self.setState({theme: id, log: self.pushLog(self.state.log, 'Theme → ' + c2.name + ' (timer and playback untouched)')}); }}; });
+    var musicPerm = st.library === 'ready' ? ['Granted', t.primary, 'Rescan', function(){ self.setState({library: 'loading', scanStart: Date.now()}); }] : (st.library === 'denied' ? ['Denied · timer-only or import', t.error, 'Retry', function(){ self.setState({route: 'music', library: 'asking'}); }] : ['Not asked yet', t.textSecondary, 'Set up', function(){ self.setState({route: 'music'}); }]);
+    var dndPerm = !isAndroid ? ['Not available on iOS · use Focus', t.textSecondary, 'How to', function(){ self.setState({sheet: 'dndInfo'}); }] : (st.dndAccess ? ['Access granted', t.primary, 'Revoke (sim.)', function(){ self.setState({dndAccess: false, dnd: false}); self.toast('Simulated: access revoked in system settings. Timer keeps working.'); }] : ['Not granted', t.textSecondary, 'Grant', function(){ self.setState({sheet: 'dndInfo'}); }]);
+    var permRows = [{name: isAndroid ? 'Music and audio' : 'Selected files', status: musicPerm[0], color: musicPerm[1], actLabel: musicPerm[2], act: musicPerm[3]}, {name: 'Do Not Disturb', status: dndPerm[0], color: dndPerm[1], actLabel: dndPerm[2], act: dndPerm[3]}];
+
+    var navItems = [['setup', 'Focus'], ['progress', 'Progress'], ['music', 'Music'], ['settings', 'Settings']].map(function(n){
+      var cur = st.route === n[0] || (n[0] === 'music' && st.route === 'playlist');
+      return {label: n[1], current: cur ? 'page' : 'false', isFocus: n[0] === 'setup', isProgress: n[0] === 'progress', isMusic: n[0] === 'music', isSettings: n[0] === 'settings', fg: cur ? t.primary : t.textSecondary, weight: cur ? '700' : '500', pill: cur ? t.surfaceAlt : 'transparent', border: cur && t.hc ? '2px solid ' + t.outline : '0', pick: function(){ self.setState({route: n[0], sheet: null, heroHidden: false}); }};
+    });
+
+    // ---- prototype panel
+    function opts(list, key) { return list.map(function(o){ return {label: o[1], active: st[key] === o[0], pick: function(){ var p2 = {}; p2[key] = o[0]; self.setState(p2); }}; }); }
+    var dbg = {phase: '—', remaining: '—', cues: '—', owner: s ? 'Focus session' : (p.order.length ? 'Standalone player' : 'None'), dnd: s && s.dndOwned ? 'yes (will restore on end)' : 'no'};
+    if (s) {
+      var ph2 = s.phases[s.idx];
+      dbg.phase = s.done ? 'Complete' : this.phaseName(ph2, s) + ' (' + (s.idx + 1) + '/' + s.phases.length + ')' + (s.paused ? ' · paused' : '') + (s.recovering ? ' · recovering' : '');
+      dbg.remaining = s.done ? '0' : (this.remMs(s, now) / 1000).toFixed(1) + ' s';
+      var em = []; for (var q2 = 5; q2 >= 1; q2--) if (s.emitted[s.idx + ':' + q2]) em.push(q2);
+      dbg.cues = em.length ? em.join(', ') : 'none';
+    }
+
+    return {
+      t: t, ts: ts, tName: t.name, rmClass: st.reduceMotion ? 'rm' : '', frame: frame, pad: pad, R: R, announce: st.announce,
+      platLabel: isAndroid ? 'Android' : 'iOS', isAndroid: isAndroid, isIOS: !isAndroid,
+      greeting: greeting, today: today, hero: hero, presetCols: fr.w < 360 || sc > 1.4 ? 1 : 3, cyclePreview: cyclePreview,
+      presets: presets, isCustom: st.preset === 'custom', customSteppers: customSteppers, rep: rep, plSel: plSel, shuffle: st.shuffle, dnd: st.dnd && (st.dndAccess || !isAndroid), awake: st.awake,
+      sw: swv, dndStatus: dndStatus, awakeStatus: awakeStatus, startBlocked: startBlocked, cta: cta,
+      showSticky: R.setup && st.heroHidden,
+      onScroll: function(e){ var hid = e.currentTarget.scrollTop > 340; if (hid !== self.state.heroHidden) self.setState({heroHidden: hid}); },
+      goProgress: set({route: 'progress', heroHidden: false}),
+      toggleShuffle: function(){ self.setState({shuffle: !self.state.shuffle}); },
+      toggleAwake: function(){ self.setState({awake: !self.state.awake}); },
+      toggleDnd: function(){ var st2 = self.state; if (!st2.dndAccess) { self.setState({sheet: 'dndInfo'}); return; } self.setState({dnd: !st2.dnd}); },
+      openDndInfo: set({sheet: 'dndInfo'}),
+      grantDnd: function(){ self.setState({dndAccess: true, dnd: true, sheet: null}); self.toast('Simulated: Do Not Disturb access granted.'); },
+      openPlaylistSheet: set({sheet: 'playlist'}),
+      goMusicFromSheet: set({sheet: null, route: 'music', libTab: 'playlists'}),
+      start: function(){ self.startSession(); },
+
+      prog: prog,
+
+      lib: lib, libTabs: libTabs, search: st.search, hasSearch: !!st.search, songRows: songRows, plRows: plRows,
+      onSearch: function(e){ self.setState({search: e.target.value}); }, clearSearch: set({search: ''}),
+      askScan: function(){ if (!isAndroid) { self.setState({library: 'loading', scanStart: Date.now()}); self.toast('Simulated: iOS document picker returned 11 files.'); return; } self.setState({library: 'asking'}); },
+      allowScan: function(){ self.setState({library: 'loading', scanStart: Date.now()}); },
+      denyScan: function(){ self.setState({library: 'denied', log: self.pushLog(self.state.log, 'Music permission denied (simulated)')}); },
+      openSettingsSim: function(){ self.toast('Simulated: would open the system app settings page.'); },
+      rescan: function(){ self.setState({library: 'loading', scanStart: Date.now()}); },
+      importFiles: function(){ var st2 = self.state; if (st2.imported) { self.toast('Simulated picker: Evening Notes is already in your library (no duplicates).'); return; } self.setState({imported: true, library: 'ready', tracks: st2.tracks.concat([{id: 't12', title: 'Evening Notes', artist: 'Imported file', dur: 263, status: 'ok'}])}); self.toast('Simulated picker: imported Evening Notes.mp3'); },
+      openNewPlaylist: set({sheet: 'newPlaylist', newName: ''}),
+      onNewName: function(e){ self.setState({newName: e.target.value}); }, np: np,
+      createPlaylist: function(){ var st2 = self.state; if (nameErr(st2.newName, null)) return; var id = 'p' + Date.now(); self.setState({playlists: st2.playlists.concat([{id: id, name: st2.newName.trim(), tracks: []}]), sheet: null, route: 'playlist', openPl: id, renaming: false}); },
+
+      pd: pd, pdRows: pdRows, renameVal: st.renameVal, add: add,
+      backToMusic: set({route: 'music', renaming: false}),
+      startRename: function(){ self.setState({renaming: true, renameVal: opl ? opl.name : ''}); },
+      onRename: function(e){ self.setState({renameVal: e.target.value}); },
+      saveRename: function(){ if (nameErr(self.state.renameVal, self.state.openPl)) return; var v = self.state.renameVal.trim(); updatePl(function(x){ x.name = v; return x; }); self.setState({renaming: false}); },
+      cancelRename: set({renaming: false}),
+      askDeletePlaylist: set({sheet: 'deletePlaylist'}),
+      confirmDeletePlaylist: function(){ var st2 = self.state; self.setState({playlists: st2.playlists.filter(function(x){ return x.id !== st2.openPl; }), sheet: null, route: 'music', libTab: 'playlists'}); self.toast('Playlist deleted. No audio files were removed.'); },
+      openAddTracks: set({sheet: 'addTracks', addSel: {}}),
+      confirmAdd: function(){ var sel = self.state.addSel, ids = sorted.filter(function(x){ return sel[x.id]; }).map(function(x){ return x.id; }); updatePl(function(x){ x.tracks = x.tracks.concat(ids); return x; }); self.setState({sheet: null, addSel: {}}); },
+      playPlaylist: function(){ if (!opl || !opl.tracks.length) return; var pp = self.makeQueue(opl.tracks, 0, self.state.player.shuffle, self.state.player.repeat, 5); self.setState({player: pp, route: 'player'}); },
+
+      pl: pl, mini: mini, q: qv, tm: tm,
+      openPlayer: set({route: 'player'}), closePlayer: set({route: 'music'}),
+      openQueue: set({sheet: 'queue'}),
+      playerToggle: function(){ var st2 = self.state; if (st2.session && !st2.session.done) return; var pp = st2.player; if (!pp.order.length) return; self.setState({player: Object.assign({}, pp, {playing: !pp.playing, msg: ''})}); },
+      seek: function(e){ self.setState({player: Object.assign({}, self.state.player, {pos: Number(e.target.value)})}); },
+      prevTrack: function(){ var pp = self.state.player; if (pp.pos > 3) self.setState({player: Object.assign({}, pp, {pos: 0})}); else self.setState({player: self.stepQueue(pp, -1, false)}); },
+      nextTrack: function(){ self.setState({player: self.stepQueue(self.state.player, 1, false)}); },
+      toggleStandShuffle: function(){ var pp = self.state.player, cur = pp.order[pp.i], sh2 = !pp.shuffle; var order = sh2 ? seededOrder(pp.queue.length, 31, cur === undefined ? -1 : cur) : identity(pp.queue.length); self.setState({player: Object.assign({}, pp, {shuffle: sh2, order: order, i: Math.max(0, order.indexOf(cur))})}); },
+      cycleRepeat: function(){ var pp = self.state.player, nx = pp.repeat === 'off' ? 'all' : (pp.repeat === 'all' ? 'one' : 'off'); self.setState({player: Object.assign({}, pp, {repeat: nx})}); },
+
+      act: act, done: done,
+      togglePause: function(){ self.mutSession(function(x){ var n2 = Date.now(); if (x.done) return; if (x.paused) { x.paused = false; x.endAt = n2 + x.remMs; x.pausedMs += n2 - x.pauseStart; return {log: self.pushLog(self.state.log, 'Resumed (cues already played stay silent)'), announce: 'Resumed.'}; } x.paused = true; x.remMs = x.endAt - n2; x.pauseStart = n2; return {log: self.pushLog(self.state.log, 'Paused: timer and music frozen'), announce: 'Paused.'}; }); },
+      askStop: set({sheet: 'stop'}),
+      closeSheet: set({sheet: null}),
+      confirmStop: function(){ self.endSession('Session ended by you.'); },
+      returnToSetup: function(){ self.endSession('Returned to setup after completion.'); },
+      doneToProgress: function(){ self.endSession('Session complete; opened Progress.', 'progress'); },
+      sessionMusicToggle: function(){ self.mutSession(function(x){ if (!x.music) return; x.music.userPaused = !x.music.userPaused; return {log: self.pushLog(self.state.log, x.music.userPaused ? 'Music paused by you (no auto-resume)' : 'Music resumed by you')}; }); },
+      resumeRecovered: function(){ self.mutSession(function(x){ x.recovering = false; var secs = Math.ceil(self.remMs(x, Date.now()) / 1000); for (var j = Math.max(1, secs); j <= 5; j++) x.emitted[x.idx + ':' + j] = true; if (x.cfg.dnd) x.dndOwned = true; return {sheet: null, log: self.pushLog(self.state.log, 'Recovered session resumed by user' + (x.cfg.dnd ? '; DND re-applied' : ''))}; }); },
+
+      sh: sh, plOptions: plOptions, dndSheet: dndSheet, newName: st.newName,
+      themeCards: themeCards, themeCols: fr.w < 360 || sc > 1.4 ? 1 : 2, permRows: permRows, cueOn: st.cueOn, haptic: st.haptic, cueVol: st.cueVol, musicVol: st.musicVol, aboutOpen: st.aboutOpen, keepHistory: st.keepHistory,
+      toggleCue: function(){ self.setState({cueOn: !self.state.cueOn}); }, toggleHaptic: function(){ self.setState({haptic: !self.state.haptic}); if (!navigator.vibrate) self.toast('This browser cannot vibrate. On a phone, cues would pulse.'); },
+      toggleHistory: function(){ self.setState({keepHistory: !self.state.keepHistory}); },
+      askClearHistory: set({sheet: 'clearHistory'}),
+      confirmClearHistory: function(){ self.setState({history: {days: [], sessions: []}, histMode: 'empty', sheet: null}); self.toast('Focus history cleared from this phone.'); },
+      onCueVol: function(e){ self.setState({cueVol: Number(e.target.value)}); }, onMusicVol: function(e){ self.setState({musicVol: Number(e.target.value)}); },
+      toggleAbout: function(){ self.setState({aboutOpen: !self.state.aboutOpen}); },
+      askReset: set({sheet: 'reset'}),
+      confirmReset: function(){ self.setState({theme: 'light', cueVol: 80, musicVol: 60, cueOn: true, haptic: false, awake: true, dnd: false, sheet: null}); self.toast('Settings reset. Music, playlists and history unchanged.'); },
+      navItems: navItems,
+      hasToast: !!st.toast, toast: st.toast, toastBottom: R.shell ? 110 : 24,
+
+      noSession: !s || !!(s && s.done), log: st.log, logEmpty: !st.log.length, dbg: dbg,
+      histSample: st.histMode === 'sample', histEmpty: st.histMode === 'empty',
+      loadSample: function(){ self.setState({history: sampleHistory(), histMode: 'sample'}); },
+      loadEmpty: function(){ self.setState({history: {days: [], sessions: []}, histMode: 'empty'}); },
+      portOpts: opts([[320, '320'], [390, '390'], [430, '430']], 'portW'),
+      landOpts: opts([[640, '640'], [844, '844'], [950, '950'], [1100, 'Large 1100']], 'landW'),
+      orientOpts: opts([['landscape-left', 'Landscape left'], ['landscape-right', 'Landscape right'], ['portrait', 'Portrait fallback']], 'orient'),
+      platOpts: opts([['android', 'Android'], ['ios', 'iOS']], 'platform'),
+      scaleOpts: opts([[1, '100%'], [1.5, '150%'], [2, '200%']], 'textScale'),
+      reduceMotion: st.reduceMotion, synth: st.synth,
+      toggleRM: function(){ self.setState({reduceMotion: !self.state.reduceMotion}); },
+      toggleSynth: function(){ self.setState({synth: !self.state.synth}); },
+      jump6: function(){ self.mutSession(function(x){ if (x.done) return; var n2 = Date.now(); if (x.paused) x.remMs = 6000; else x.endAt = n2 + 6000; return {log: self.pushLog(self.state.log, 'Prototype: jumped to last 6 s')}; }); },
+      advance: function(){ self.mutSession(function(x){ if (x.done) return; var n2 = Date.now(), lg = {v: self.state.log, a: null}; self.advanceIdx(x, n2, lg, ' (prototype skip)'); if (!x.done) { var d2 = x.phases[x.idx].dur * 1000; if (x.paused) x.remMs = d2; else x.endAt = n2 + d2; } var out = {log: lg.v, announce: lg.a}; if (x.done) { out.sheet = 'complete'; var rec = self.withRecord(x, n2, true); if (rec) { out.history = rec; out.histMode = 'live'; x.saved = true; } } return out; }); },
+      sysBack: function(){ var st2 = self.state; if (st2.sheet) { if (st2.sheet === 'complete') return; self.setState({sheet: null}); return; } if (st2.session && st2.route === 'active') { if (st2.session.recovering) return; self.setState({sheet: 'stop'}); return; } if (st2.route === 'player' || st2.route === 'playlist') { self.setState({route: 'music'}); return; } if (st2.route !== 'setup') self.setState({route: 'setup'}); else self.toast('System back on setup would close the app.'); },
+      simKill: function(){ self.mutSession(function(x){ if (x.done) return; x.recovering = true; x.dndOwned = false; return {sheet: null, log: self.pushLog(self.state.log, 'Simulated: process killed → reopened. Time reconciled, no old cues, music/DND off')}; }); },
+      simUnplug: function(){ var st2 = self.state; if (st2.session && !st2.session.done && st2.session.music) { self.mutSession(function(x){ x.music.userPaused = true; return {log: self.pushLog(self.state.log, 'Headset unplugged: music paused, needs your resume')}; }); self.toast('Headphones disconnected. Music paused.'); return; } if (st2.player.playing) { self.setState({player: Object.assign({}, st2.player, {playing: false}), log: self.pushLog(st2.log, 'Headset unplugged: standalone paused')}); self.toast('Headphones disconnected. Music paused.'); return; } self.toast('Nothing was playing.'); },
+      simMediaPlay: function(){ var st2 = self.state, x = st2.session; if (x && !x.done) { var ph3 = x.phases[x.idx], secs = Math.ceil(self.remMs(x, Date.now()) / 1000); if (!x.music) { self.toast('Media key ignored: timer-only session.'); return; } if (ph3.kind === 'break' || secs <= 5 || x.paused || x.recovering) { self.setState({log: self.pushLog(st2.log, 'Media ▶ ignored (break, cue or pause owns silence)')}); self.toast('Media key ignored: music is held for the break or cue.'); return; } self.mutSession(function(y){ y.music.userPaused = !y.music.userPaused; return {log: self.pushLog(self.state.log, 'Media key: music ' + (y.music.userPaused ? 'paused' : 'resumed'))}; }); return; } if (st2.player.order.length) self.setState({player: Object.assign({}, st2.player, {playing: !st2.player.playing})}); else self.toast('Media key: nothing loaded.'); }
+    };
+  }
+}
+</script>
+</body>
+</html>
