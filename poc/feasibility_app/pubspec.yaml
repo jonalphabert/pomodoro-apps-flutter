@@ -1,0 +1,25 @@
+name: focusflow_poc
+description: "FocusFlow Phase 1 technical feasibility proof-of-concept (not the product)."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+# Versions are resolved and locked in pubspec.lock; see docs/TECHNICAL_FEASIBILITY.md.
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.11.1
+  just_audio: ^0.10.6
+  audio_session: ^0.2.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/audio/cue_880hz_120ms.wav
