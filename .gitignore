@@ -1,0 +1,38 @@
+# Flutter / Dart
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/build/
+**/.pub-cache/
+**/.pub/
+# Android
+**/android/.gradle/
+**/android/local.properties
+**/android/captures/
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+**/*.jks
+**/*.keystore
+**/key.properties
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# Secrets / local env
+.env
+.claude/settings.local.json
+adbkey*
+# Test/coverage output and local databases (never commit user data)
+coverage/
+# Golden comparison diffs written by failing golden tests
+test/goldens/failures/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+**/android/app/.cxx/
+**/android/.kotlin/
+# Real user media must never be committed
+*.mp3
