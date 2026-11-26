@@ -1,0 +1,16 @@
+# FocusFlow Development Progress
+
+MVP: 0%
+
+- Phase 0 — Project Preparation: todo
+- Phase 1 — Technical Feasibility: done for review (toolchain/Docker/APK passed; device experiments 5b/5c/7/8/9/10/11 pending a physical phone — see docs/TECHNICAL_FEASIBILITY.md)
+- Phase 2 — Project Foundation: done for review (see docs/PHASE_02_IMPLEMENTATION_REPORT.md; device verification blocked)
+- Phase 3 — Design System: done for review (see docs/PHASE_03_IMPLEMENTATION_REPORT.md; local gates passed, device/TalkBack/performance verification blocked — no phone)
+- Phase 4 — Pomodoro Core: done for review (see docs/PHASE_04_IMPLEMENTATION_REPORT.md and docs/POMODORO_ENGINE.md; local gates passed, device/TalkBack/performance verification blocked — no phone)
+- Phase 5 — Local Music Library: todo
+- Phase 6 — Standalone Music Player: todo
+- Phase 7 — Audio Integration: todo
+- Phase 8 — Native Focus Mode: todo
+- Phase 9 — Quality Assurance: todo
+- Phase 10 — Release & Deployment: todo
+- Phase 11 — Post-MVP: todo
