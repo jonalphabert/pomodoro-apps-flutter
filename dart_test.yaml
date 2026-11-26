@@ -1,0 +1,4 @@
+# Test tags. Golden images are generated and compared only inside the Docker
+# dev container (see test/goldens/design_system_golden_test.dart).
+tags:
+  golden: {}
