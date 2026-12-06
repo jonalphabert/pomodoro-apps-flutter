@@ -203,19 +203,32 @@ class MiniPlayerBar extends StatelessWidget {
     required this.onOpen,
     required this.onTogglePlay,
     this.artist,
+    this.status,
+    this.onNext,
+    this.progress,
   });
 
   final String title;
   final String? artist;
+
+  /// Concise state shown instead of the artist ("Loading…", "Paused").
+  final String? status;
   final bool isPlaying;
   final VoidCallback? onOpen;
   final VoidCallback? onTogglePlay;
+
+  /// `null` hides Next (no next entry or no handler).
+  final VoidCallback? onNext;
+
+  /// Thin progress line under the row (decorative; excluded from
+  /// semantics so position ticks are never announced).
+  final Widget? progress;
 
   @override
   Widget build(BuildContext context) {
     final t = FocusFlowTokens.of(context);
     final text = Theme.of(context).textTheme;
-    return DecoratedBox(
+    final bar = DecoratedBox(
       decoration: BoxDecoration(
         color: t.surface,
         borderRadius: BorderRadius.circular(22),
@@ -261,7 +274,7 @@ class MiniPlayerBar extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                artist ?? 'Unknown artist',
+                                status ?? artist ?? 'Unknown artist',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.caption,
@@ -275,6 +288,12 @@ class MiniPlayerBar extends StatelessWidget {
                 ),
               ),
             ),
+            if (onNext != null)
+              AppIconButton(
+                icon: Icons.skip_next,
+                label: 'Next track',
+                onPressed: onNext,
+              ),
             AppIconButton(
               icon: isPlaying ? Icons.pause : Icons.play_arrow,
               label: '${isPlaying ? 'Pause' : 'Play'} $title',
@@ -284,6 +303,19 @@ class MiniPlayerBar extends StatelessWidget {
           ],
         ),
       ),
+    );
+    final line = progress;
+    if (line == null) return bar;
+    return Stack(
+      children: [
+        bar,
+        Positioned(
+          left: AppRadius.lg,
+          right: AppRadius.lg,
+          bottom: 1,
+          child: ExcludeSemantics(child: line),
+        ),
+      ],
     );
   }
 }

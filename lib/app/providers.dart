@@ -1,5 +1,7 @@
 // App-wide composition root: the only place concrete infrastructure is
 // wired. Tests override these providers (see test/helpers/).
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock/clock.dart';
@@ -12,8 +14,12 @@ import '../features/music/data/drift_track_repository.dart';
 import '../features/music/data/platform_media_library.dart';
 import '../features/music/domain/focus_music.dart';
 import '../features/music/domain/media_library_port.dart';
+import '../features/music/domain/playback_state.dart';
 import '../features/music/domain/playlist_repository.dart';
 import '../features/music/domain/track_repository.dart';
+import '../features/music/infrastructure/audio_service_bridge.dart';
+import '../features/music/infrastructure/audio_session_focus.dart';
+import '../features/music/infrastructure/just_audio_engine.dart';
 import '../features/pomodoro/application/cue_sink.dart';
 import '../features/pomodoro/data/drift_session_repository.dart';
 import '../features/pomodoro/domain/session_repository.dart';
@@ -104,3 +110,24 @@ final playlistRepositoryProvider = Provider<PlaylistRepository>(
 final focusMusicQueryProvider = Provider<FocusMusicQuery>(
   (ref) => ref.watch(_driftPlaylistRepositoryProvider),
 );
+
+// ---------------------------------------------------------------- Phase 6
+// Standalone player infrastructure (docs/MUSIC_PLAYER.md). Each provider is
+// read lazily by MusicPlayerController on first real media use, so nothing
+// here runs at startup. Tests override them with fakes.
+
+/// The one music decoder for the whole process.
+final musicEngineProvider = Provider<MusicEngine>((ref) => JustAudioEngine());
+
+/// The one audio-session/focus owner.
+final audioFocusProvider = Provider<AudioFocusPort>(
+  (ref) => AudioSessionFocus(),
+);
+
+/// OS media session bridge (notification, lock screen, headset).
+final systemMediaProvider = Provider<SystemMediaPort>(
+  (ref) => AudioServiceBridge(),
+);
+
+/// Shuffle randomness; tests inject a seeded [Random].
+final playbackRandomProvider = Provider<Random>((ref) => Random());

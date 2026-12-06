@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Phase 5 music library (Security.md "Permissions"): read-only shared
          audio, requested only when the user taps Scan / Refresh. No
          MANAGE_EXTERNAL_STORAGE, no WRITE_EXTERNAL_STORAGE, no image/video. -->
@@ -6,6 +7,14 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- Phase 6 standalone player (docs/MUSIC_PLAYER.md section 7), required by
+         audio_service 0.18.19: a foreground service of type mediaPlayback only
+         while the user plays music, and the partial wake lock the service
+         holds during playback. No POST_NOTIFICATIONS request: media-session
+         notifications are exempt. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <application
         android:label="FocusFlow"
         android:allowBackup="false"
@@ -35,6 +44,29 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Media service and notification button receiver (audio_service).
+             Least privilege: NOT exported. In-app MediaBrowser binding and
+             the notification's own PendingIntents work without export;
+             external controllers (Android Auto, system media resumption)
+             cannot cold-start playback or restore a dead queue.
+             Device verification required (docs/MUSIC_PLAYER.md section 7). -->
+        <service
+            android:name="com.ryanheise.audioservice.AudioService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false"
+            tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="false"
+            tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

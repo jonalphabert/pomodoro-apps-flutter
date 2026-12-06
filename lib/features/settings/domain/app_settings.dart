@@ -50,8 +50,10 @@ class AppSettings {
     if (breakSeconds < 60 || breakSeconds > 3600 || breakSeconds % 60 != 0)
       'breakSeconds must be whole minutes between 1 and 60',
     if (cycles < 1 || cycles > 20) 'cycles must be between 1 and 20',
-    if (musicGain < 0 || musicGain > 1) 'musicGain must be between 0 and 1',
-    if (cueGain < 0 || cueGain > 1) 'cueGain must be between 0 and 1',
+    if (!musicGain.isFinite || musicGain < 0 || musicGain > 1)
+      'musicGain must be between 0 and 1',
+    if (!cueGain.isFinite || cueGain < 0 || cueGain > 1)
+      'cueGain must be between 0 and 1',
   ];
 
   AppSettings copyWith({

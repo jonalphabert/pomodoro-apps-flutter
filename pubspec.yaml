@@ -17,6 +17,13 @@ dependencies:
   drift_flutter: 0.3.1
   # Unicode normalisation for playlist name_key (Database_local.md §5). MIT, pure Dart.
   unorm_dart: 0.3.3
+  # Phase 6 standalone player (docs/MUSIC_PLAYER.md section 2). All MIT, Ryan Heise.
+  # One decoder (ExoPlayer/Media3 on Android), no second playback framework.
+  just_audio: 0.10.6
+  # One AudioHandler: media session, notification, lock screen, headset.
+  audio_service: 0.18.19
+  # Central audio focus, interruptions and becoming-noisy events.
+  audio_session: 0.2.4
 
 dev_dependencies:
   flutter_test:

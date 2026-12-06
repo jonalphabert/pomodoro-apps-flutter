@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentResolver
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
@@ -38,10 +39,15 @@ import java.util.concurrent.atomic.AtomicInteger
  *   the main thread. Nothing here writes, deletes or copies media, and no
  *   path, URI, file name or metadata is logged.
  */
-class MediaLibraryChannel(
-    private val activity: Activity,
-    messenger: BinaryMessenger,
+class MediaLibraryChannel private constructor(
+    private val appContext: Context,
+    private val messenger: BinaryMessenger,
 ) : MethodChannel.MethodCallHandler {
+
+    /** Host for dialogs and the picker; null while no activity is attached
+     * (e.g. the Activity was destroyed while music keeps playing in the
+     * audio_service engine). Checks keep working without it. */
+    private var activity: Activity? = null
 
     private class ScanHandle(val cursor: Cursor, val signal: CancellationSignal)
 
@@ -61,7 +67,7 @@ class MediaLibraryChannel(
         channel.setMethodCallHandler(this)
     }
 
-    private val resolver: ContentResolver get() = activity.contentResolver
+    private val resolver: ContentResolver get() = appContext.contentResolver
 
     private val permission: String
         get() = if (Build.VERSION.SDK_INT >= 33) {
@@ -71,7 +77,7 @@ class MediaLibraryChannel(
         }
 
     private fun hasPermission(): Boolean =
-        activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        appContext.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -119,8 +125,13 @@ class MediaLibraryChannel(
             result.error("busy", "permission request in progress", null)
             return
         }
+        val host = activity
+        if (host == null) {
+            result.error("unavailable", "no activity attached", null)
+            return
+        }
         pendingPermission = result
-        activity.requestPermissions(arrayOf(permission), REQ_PERMISSION)
+        host.requestPermissions(arrayOf(permission), REQ_PERMISSION)
     }
 
     /** Forwarded from MainActivity. Returns true when handled. */
@@ -133,7 +144,7 @@ class MediaLibraryChannel(
             grantResults[0] == PackageManager.PERMISSION_GRANTED -> "granted"
             // No rationale after a denial = the OS will not show the dialog
             // again ("don't ask again" / repeated denial).
-            activity.shouldShowRequestPermissionRationale(permission) -> "denied"
+            activity?.shouldShowRequestPermissionRationale(permission) == true -> "denied"
             else -> "permanentlyDenied"
         }
         lastDenial = if (status == "granted") null else status
@@ -142,13 +153,14 @@ class MediaLibraryChannel(
     }
 
     private fun openAppSettings(): Boolean = try {
-        activity.startActivity(
+        val host = activity
+        host?.startActivity(
             Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", activity.packageName, null),
+                Uri.fromParts("package", appContext.packageName, null),
             ),
         )
-        true
+        host != null
     } catch (e: ActivityNotFoundException) {
         false
     }
@@ -157,7 +169,7 @@ class MediaLibraryChannel(
 
     private fun currentVolumes(): List<String> =
         if (Build.VERSION.SDK_INT >= 29) {
-            MediaStore.getExternalVolumeNames(activity).map { it.lowercase() }.sorted()
+            MediaStore.getExternalVolumeNames(appContext).map { it.lowercase() }.sorted()
         } else {
             listOf(LEGACY_VOLUME)
         }
@@ -260,9 +272,14 @@ class MediaLibraryChannel(
             type = "audio/*"
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
+        val host = activity
+        if (host == null) {
+            result.error("unavailable", "no activity attached", null)
+            return
+        }
         pendingPick = result
         try {
-            activity.startActivityForResult(intent, REQ_OPEN_DOCUMENTS)
+            host.startActivityForResult(intent, REQ_OPEN_DOCUMENTS)
         } catch (e: ActivityNotFoundException) {
             pendingPick = null
             result.error("unsupported", "no document picker", null)
@@ -299,7 +316,7 @@ class MediaLibraryChannel(
     private fun importOne(uri: Uri): Map<String, Any?> {
         try {
             if (uri.scheme != ContentResolver.SCHEME_CONTENT) return status("failed")
-            val isDoc = DocumentsContract.isDocumentUri(activity, uri)
+            val isDoc = DocumentsContract.isDocumentUri(appContext, uri)
             var name: String? = null
             var size: Long? = null
             var modified: Long? = null
@@ -356,7 +373,7 @@ class MediaLibraryChannel(
             if (uri.authority in LOCAL_AUTHORITIES) {
                 val r = MediaMetadataRetriever()
                 try {
-                    r.setDataSource(activity, uri)
+                    r.setDataSource(appContext, uri)
                     title = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.take(MAX_TEXT)
                     artist = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.take(MAX_TEXT)
                     album = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.take(MAX_TEXT)
@@ -454,14 +471,21 @@ class MediaLibraryChannel(
         }
     }
 
-    fun dispose() {
-        channel.setMethodCallHandler(null)
-        executor.execute { handles.keys.toList().forEach { close(it) } }
-        executor.shutdown()
+    /** Activity gone: cancel its pending dialogs, keep the channel (the
+     * Flutter engine may live on in the media service). */
+    private fun detachActivity() {
         pendingPermission?.error("cancelled", "activity destroyed", null)
         pendingPick?.error("cancelled", "activity destroyed", null)
         pendingPermission = null
         pendingPick = null
+        activity = null
+    }
+
+    private fun dispose() {
+        detachActivity()
+        channel.setMethodCallHandler(null)
+        executor.execute { handles.keys.toList().forEach { close(it) } }
+        executor.shutdown()
     }
 
     private fun Cursor.str(i: Int): String? =
@@ -471,6 +495,29 @@ class MediaLibraryChannel(
         if (i < 0 || isNull(i)) null else getLong(i)
 
     companion object {
+        private var shared: MediaLibraryChannel? = null
+
+        /** One channel per Flutter engine. With audio_service the engine is
+         * cached and outlives the Activity, so a recreated Activity re-attaches
+         * to the same channel instead of creating a second handler. */
+        fun attach(activity: Activity, messenger: BinaryMessenger): MediaLibraryChannel {
+            val current = shared
+            if (current != null && current.messenger === messenger) {
+                current.activity = activity
+                return current
+            }
+            current?.dispose()
+            return MediaLibraryChannel(activity.applicationContext, messenger).also {
+                it.activity = activity
+                shared = it
+            }
+        }
+
+        fun detach(activity: Activity) {
+            val current = shared ?: return
+            if (current.activity === activity) current.detachActivity()
+        }
+
         const val CHANNEL = "focusflow/media"
         private const val REQ_PERMISSION = 7301
         private const val REQ_OPEN_DOCUMENTS = 7302

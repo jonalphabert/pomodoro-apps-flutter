@@ -1,13 +1,20 @@
 package dev.focusflow.focusflow
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+/**
+ * Extends audio_service's AudioServiceActivity (Phase 6): the Flutter engine
+ * is cached and shared with the media service, so there is exactly one Dart
+ * isolate, one ProviderScope and one music player. Recreating the Activity
+ * re-attaches to the same engine instead of starting a second player.
+ */
+class MainActivity : AudioServiceActivity() {
     private var media: MediaLibraryChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -15,6 +22,9 @@ class MainActivity : FlutterActivity() {
         // Narrow clock adapter for the Pomodoro engine (Architecture.md §3/§5).
         // No permission is needed: elapsedRealtime is public API and
         // Settings.Global.BOOT_COUNT (API 24+) is world-readable.
+        // The handler captures only the application context (the engine can
+        // outlive this Activity).
+        val resolver = applicationContext.contentResolver
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "focusflow/clock")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -22,18 +32,20 @@ class MainActivity : FlutterActivity() {
                         mapOf(
                             // Monotonic, includes deep sleep, resets on reboot.
                             "elapsedRealtimeMs" to SystemClock.elapsedRealtime(),
-                            "bootCount" to bootCount(),
+                            "bootCount" to bootCount(resolver),
                         ),
                     )
                     else -> result.notImplemented()
                 }
             }
         // Read-only music library adapter (Phase 5, docs/MUSIC_LIBRARY.md).
-        media = MediaLibraryChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        // The engine may outlive this Activity (audio_service), so the channel
+        // is per engine and only re-attached here.
+        media = MediaLibraryChannel.attach(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        media?.dispose()
+        MediaLibraryChannel.detach(this)
         media = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -55,10 +67,12 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun bootCount(): Int? =
-        try {
-            Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT)
-        } catch (e: Settings.SettingNotFoundException) {
-            null
-        }
+    private companion object {
+        fun bootCount(resolver: ContentResolver): Int? =
+            try {
+                Settings.Global.getInt(resolver, Settings.Global.BOOT_COUNT)
+            } catch (e: Settings.SettingNotFoundException) {
+                null
+            }
+    }
 }

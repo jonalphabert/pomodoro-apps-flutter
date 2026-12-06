@@ -73,6 +73,32 @@ class DriftTrackRepository implements TrackRepository {
   });
 
   @override
+  Future<List<String>> orderedIds({String query = '', int limit = 20000}) =>
+      _guard(() async {
+        final q = normalizeQuery(query);
+        final safeLimit = limit.clamp(1, 50000);
+        final rows = q.isEmpty
+            ? await _db
+                  .customSelect(
+                    'SELECT id FROM tracks $_order LIMIT ?1',
+                    variables: [Variable.withInt(safeLimit)],
+                    readsFrom: {_db.tracks},
+                  )
+                  .get()
+            : await _db
+                  .customSelect(
+                    'SELECT id FROM tracks WHERE $_search $_order LIMIT ?2',
+                    variables: [
+                      Variable.withString(likePattern(q)),
+                      Variable.withInt(safeLimit),
+                    ],
+                    readsFrom: {_db.tracks},
+                  )
+                  .get();
+        return [for (final r in rows) r.read<String>('id')];
+      });
+
+  @override
   Future<int> count({String query = ''}) => _guard(() async {
     final q = normalizeQuery(query);
     final row = q.isEmpty

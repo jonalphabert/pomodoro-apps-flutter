@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../core/design/design_system.dart';
 import '../../../core/error/app_failure.dart';
+import '../../../shared/widgets/app_percent_slider.dart';
 import '../../../shared/widgets/app_settings_tile.dart';
+import '../../music/application/music_player_controller.dart';
 import '../../themes/application/theme_controller.dart';
 import '../application/settings_controller.dart';
 import '../domain/app_settings.dart';
@@ -53,7 +55,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'More settings arrive in later phases.',
+                'Cue sound, focus mode and more arrive in later phases.',
                 style: text.body.copyWith(color: t.textSecondary),
               ),
               const AppSectionHeader(title: 'Appearance'),
@@ -68,6 +70,8 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              const AppSectionHeader(title: 'Sound'),
+              const AppSettingsGroup(children: [_MusicVolumeTile()]),
               const AppSectionHeader(title: 'Session'),
               AppSettingsGroup(
                 children: [
@@ -108,6 +112,48 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shared in-app music gain (settings.music_gain, PRD §7). Applies to the
+/// music player only — never to system volume or future cue sounds. The
+/// value is previewed while dragging and saved once on release.
+class _MusicVolumeTile extends ConsumerWidget {
+  const _MusicVolumeTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final gain = ref.watch(musicPlayerProvider.select((s) => s.gain));
+    final player = ref.read(musicPlayerProvider.notifier);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: AppPercentSlider(
+        label: 'Music volume',
+        icon: Icons.music_note_outlined,
+        value: gain,
+        helper: 'In-app level for your music. System volume is not changed.',
+        onChanged: player.previewGain,
+        onChangeEnd: (v) async {
+          final messenger = ScaffoldMessenger.of(context);
+          final saved = await player.commitGain(v);
+          if (!saved) {
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Music volume couldn’t be saved. The previous level was '
+                  'restored.',
+                ),
+              ),
+            );
+          }
+        },
       ),
     );
   }

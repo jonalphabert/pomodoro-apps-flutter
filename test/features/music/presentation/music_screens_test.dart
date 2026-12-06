@@ -125,7 +125,7 @@ void main() {
       expect(port.openHandles, isEmpty);
     });
 
-    testWidgets('completed scan lists songs; rows do not promise playback', (
+    testWidgets('completed scan lists songs; rows offer playback (Phase 6)', (
       tester,
     ) async {
       final port = FakeMediaLibrary(
@@ -138,10 +138,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Scan finished'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Morning Light by Artist, 3:00'),
+        find.bySemanticsLabel('Play Morning Light by Artist, 3:00'),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel(RegExp('^Play ')), findsNothing);
       expect(find.byTooltip('More options for Morning Light'), findsOneWidget);
     });
 
@@ -154,7 +153,10 @@ void main() {
       expect(find.text('No songs match “zzz”'), findsOneWidget);
       await tester.tap(find.text('Clear search'));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Song 0 by Artist, 3:00'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Play Song 0 by Artist, 3:00'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('unavailable rows say why, in text and semantics', (
@@ -202,7 +204,7 @@ void main() {
       final order = (await tester.runAsync(() => playlists.detail(id)))!;
       expect(order.tracks.map((t) => t.title), ['Song 1', 'Song 0', 'Song 2']);
       expect(
-        find.bySemanticsLabel(RegExp('^Position 1 of 3: Song 1')),
+        find.bySemanticsLabel(RegExp('^Play Position 1 of 3: Song 1')),
         findsOneWidget,
       );
     });

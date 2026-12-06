@@ -10,6 +10,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_state_views.dart';
 import '../application/library_controller.dart';
+import '../application/music_player_controller.dart';
 import '../application/playlist_controllers.dart';
 import '../application/song_list_controller.dart';
 import '../domain/media_library_port.dart';
@@ -156,6 +157,10 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
     final text = Theme.of(context).textTheme;
     final t = FocusFlowTokens.of(context);
     final list = ref.read(songListControllerProvider.notifier);
+    // Rebuilds on track change only (never on position ticks).
+    final nowPlayingId = ref.watch(
+      musicPlayerProvider.select((s) => s.currentTrack?.id),
+    );
     final q = songs.query.trim();
     return [
       SliverToBoxAdapter(
@@ -245,12 +250,15 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
             title: track.title,
             artist: track.artist,
             duration: durationOf(track),
-            status: track.isAvailable
-                ? TrackRowStatus.available
-                : TrackRowStatus.unavailable,
+            status: !track.isAvailable
+                ? TrackRowStatus.unavailable
+                : track.id == nowPlayingId
+                ? TrackRowStatus.nowPlaying
+                : TrackRowStatus.available,
             unavailableReason: track.isAvailable
                 ? null
                 : unavailableReason(track),
+            onTap: () => _play(context, track, songs.query),
             onMore: () => _addToPlaylist(context, track),
           );
         },
@@ -308,6 +316,21 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
         ),
       ),
     ];
+  }
+
+  /// Plays the displayed (searched, sorted) list from [track].
+  Future<void> _play(BuildContext context, Track track, String query) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await ref
+        .read(musicPlayerProvider.notifier)
+        .playFromLibrary(trackId: track.id, query: query);
+    if (result == PlayCommandResult.blocked) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Music is paused while a focus session is active.'),
+        ),
+      );
+    }
   }
 
   Future<void> _addToPlaylist(BuildContext context, Track track) async {

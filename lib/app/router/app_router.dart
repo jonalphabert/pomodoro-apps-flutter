@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/music/presentation/music_library_screen.dart';
+import '../../features/music/presentation/player_screen.dart';
 import '../../features/music/presentation/playlist_detail_screen.dart';
 import '../../features/pomodoro/application/session_coordinator.dart';
 import '../../features/pomodoro/presentation/focus_setup_screen.dart';
@@ -118,13 +119,7 @@ GoRouter buildRouter({
         path: AppRoutes.devGallery,
         builder: (_, _) => const ComponentGalleryScreen(),
       ),
-    GoRoute(
-      path: AppRoutes.player,
-      builder: (_, _) => const PlaceholderView(
-        title: 'Player',
-        message:
-            'The music player arrives with the Standalone Music Player phase.',
-      ),
-    ),
+    // Full player: pushed above the shell; back returns without stopping.
+    GoRoute(path: AppRoutes.player, builder: (_, _) => const PlayerScreen()),
   ],
 );

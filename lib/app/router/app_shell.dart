@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/design_system.dart';
 import '../../core/platform/orientation_port.dart';
+import '../../features/music/presentation/widgets/connected_mini_player.dart';
 import '../orientation/preferred_orientation.dart';
 
 /// Portrait shell with the floating navigation bar from prototype v0.2
@@ -10,7 +11,7 @@ import '../orientation/preferred_orientation.dart';
 /// Three destinations per Design_System.md §5; the v0.2 Progress tab waits
 /// for PRD/Database_local approval of session history.
 ///
-/// A future mini-player goes in the same bottom column, above the bar.
+/// The mini-player sits in the same bottom column, above the bar.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -33,46 +34,55 @@ class AppShell extends StatelessWidget {
             AppSizes.navInset,
             AppSizes.navInset,
           ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: t.surface,
-              borderRadius: radius,
-              border: Border.all(color: t.cardBorder, width: t.borderWidth),
-              boxShadow: t.raisedShadow,
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              borderRadius: radius,
-              clipBehavior: Clip.antiAlias,
-              child: NavigationBar(
-                selectedIndex: navigationShell.currentIndex,
-                onDestinationSelected: (i) => navigationShell.goBranch(
-                  i,
-                  // Re-tapping the active tab returns to its root.
-                  initialLocation: i == navigationShell.currentIndex,
-                ),
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.timer_outlined),
-                    selectedIcon: Icon(Icons.timer),
-                    label: 'Focus',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.library_music_outlined),
-                    selectedIcon: Icon(Icons.library_music),
-                    label: 'Music',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings),
-                    label: 'Settings',
-                  ),
-                ],
-              ),
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Phase 6: shown only while a standalone track is loaded.
+              const ConnectedMiniPlayer(),
+              _navBar(t, radius),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _navBar(FocusFlowTokens t, BorderRadius radius) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: t.surface,
+      borderRadius: radius,
+      border: Border.all(color: t.cardBorder, width: t.borderWidth),
+      boxShadow: t.raisedShadow,
+    ),
+    child: Material(
+      type: MaterialType.transparency,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (i) => navigationShell.goBranch(
+          i,
+          // Re-tapping the active tab returns to its root.
+          initialLocation: i == navigationShell.currentIndex,
+        ),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.timer_outlined),
+            selectedIcon: Icon(Icons.timer),
+            label: 'Focus',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.library_music_outlined),
+            selectedIcon: Icon(Icons.library_music),
+            label: 'Music',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Settings',
+          ),
+        ],
+      ),
+    ),
+  );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +10,7 @@ import '../../../core/design/design_system.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_state_views.dart';
 import '../../../shared/widgets/placeholder_view.dart';
+import '../application/music_player_controller.dart';
 import '../application/playlist_controllers.dart';
 import '../domain/playlist.dart';
 import '../domain/track.dart';
@@ -181,8 +184,21 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                         runSpacing: AppSpacing.xs,
                         children: [
                           AppButton(
+                            label: 'Play',
+                            icon: Icons.play_arrow,
+                            onPressed: tracks.any((t) => t.isAvailable)
+                                ? () => _play(context)
+                                : null,
+                            disabledReason: tracks.isEmpty
+                                ? 'Add songs to play this playlist'
+                                : tracks.any((t) => t.isAvailable)
+                                ? null
+                                : 'No available songs in this playlist',
+                          ),
+                          AppButton(
                             label: 'Add songs',
                             icon: Icons.add,
+                            variant: AppButtonVariant.secondary,
                             onPressed: _busy
                                 ? null
                                 : () => _addSongs(context, name, order),
@@ -207,8 +223,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'Playback arrives in a later update. You can already '
-                        'choose this playlist as focus music on the Focus tab.',
+                        'Tap a song to play from there. You can also choose '
+                        'this playlist as focus music on the Focus tab.',
                         style: text.bodyMedium!.copyWith(
                           color: t.textSecondary,
                         ),
@@ -246,6 +262,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                     count: tracks.length,
                     track: tracks[i],
                     enabled: !_busy,
+                    onPlay: tracks[i].isAvailable
+                        ? () => _play(context, startTrackId: tracks[i].id)
+                        : null,
                     onUp: () => _move(order, i, i - 1),
                     onDown: () => _move(order, i, i + 1),
                     onRemove: () => _run(
@@ -263,6 +282,32 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
         ),
       ),
     );
+  }
+
+  /// Playlist Play (first available song) or a row tap.
+  Future<void> _play(BuildContext context, {String? startTrackId}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final result = await ref
+        .read(musicPlayerProvider.notifier)
+        .playPlaylist(widget.playlistId, startTrackId: startTrackId);
+    if (!mounted) return;
+    switch (result) {
+      case PlayCommandResult.accepted:
+        if (startTrackId == null) unawaited(router.push(AppRoutes.player));
+      case PlayCommandResult.blocked:
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Music is paused while a focus session is active.'),
+          ),
+        );
+      case PlayCommandResult.empty:
+        messenger.showSnackBar(
+          const SnackBar(content: Text('No available songs to play.')),
+        );
+      case PlayCommandResult.ignored:
+        break;
+    }
   }
 
   Future<void> _addSongs(
@@ -317,7 +362,11 @@ class _MemberRow extends StatelessWidget {
     required this.onUp,
     required this.onDown,
     required this.onRemove,
+    this.onPlay,
   });
+
+  /// `null` when the song is unavailable (the row then says why).
+  final VoidCallback? onPlay;
 
   final int index;
   final int count;
@@ -355,32 +404,43 @@ class _MemberRow extends StatelessWidget {
             ),
             Expanded(
               child: Semantics(
-                label: 'Position ${index + 1} of $count: ${track.title}, $sub',
+                button: onPlay != null,
+                label:
+                    '${onPlay != null ? 'Play ' : ''}Position ${index + 1} '
+                    'of $count: ${track.title}, $sub',
                 excludeSemantics: true,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${index + 1}. ${track.title}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyLarge!.copyWith(
-                          color: track.isAvailable
-                              ? t.textPrimary
-                              : t.textSecondary,
+                child: InkWell(
+                  onTap: onPlay,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${index + 1}. ${track.title}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyLarge!.copyWith(
+                            color: track.isAvailable
+                                ? t.textPrimary
+                                : t.textSecondary,
+                          ),
                         ),
-                      ),
-                      Text(
-                        sub,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium!.copyWith(
-                          color: track.isAvailable ? t.textSecondary : t.error,
+                        Text(
+                          sub,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium!.copyWith(
+                            color: track.isAvailable
+                                ? t.textSecondary
+                                : t.error,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

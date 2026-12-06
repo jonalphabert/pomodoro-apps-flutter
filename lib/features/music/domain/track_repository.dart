@@ -51,6 +51,11 @@ abstract interface class TrackRepository {
 
   static const pageSize = 100;
 
+  /// IDs of the same ordered result as [page] (title, `id` tie-break) in
+  /// one query, for an immutable playback queue snapshot. Bounded by
+  /// [limit]; no metadata is loaded.
+  Future<List<String>> orderedIds({String query = '', int limit = 20000});
+
   Future<int> count({String query = ''});
 
   Future<LibraryStats> stats();

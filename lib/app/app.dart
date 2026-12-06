@@ -8,6 +8,7 @@ import '../features/pomodoro/application/session_coordinator.dart';
 import '../features/settings/application/settings_controller.dart';
 import '../features/themes/application/theme_controller.dart';
 import 'config/app_config.dart';
+import 'playback_exclusion.dart';
 import 'router/app_router.dart';
 
 /// Startup readiness: opening settings implies the DB opened, migrated and
@@ -23,6 +24,9 @@ final appStartupProvider = FutureProvider<void>((ref) async {
   // is already correct (recovery cannot be bypassed). Never throws: read
   // failures become a recoverable state.
   await ref.read(sessionCoordinatorProvider.notifier).restore();
+  // Phase 6 temporary guard: keeps standalone music out of active
+  // sessions (lib/app/playback_exclusion.dart). Creates no audio engine.
+  ref.read(standaloneExclusionGuardProvider);
 });
 
 class FocusFlowApp extends ConsumerWidget {
