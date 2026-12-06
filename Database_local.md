@@ -114,5 +114,23 @@ Schema v1 is implemented verbatim in `lib/core/database/schema.drift` (Drift `.d
 ## Implementation status (Phase 4)
 No schema change (still v1, no migration). `DriftSessionRepository` (`lib/features/pomodoro/data/`) implements the `active_session` singleton: plain INSERT inside a transaction that refuses when any row exists (never INSERT OR REPLACE); every UPDATE is optimistic on `(session_id, revision)` and writes phase, both deadlines, boot token, paused remainder, cue marker and revision together; rows are validated before SQL and on load (`config_json` version 1 strictly decoded; corrupt/unsupported rows are reported as invalid and kept until the user ends them). Storage mapping: running/paused/cancelled store the current zero-based ordinal; **completed stores `phase_ordinal = 2 × cycles`** and keeps the final deadline as the completion instant; paused stores only `paused_remaining_ms`; `boot_token` = `android-boot:<BOOT_COUNT>` or NULL. `revision` increments on every state change except cue-marker writes. Clearing a terminal or invalid row is refused while `session_effects` holds `dnd_cleanup_pending`, `reminder_cleanup_pending` or a `dnd_rule_id` for it; a row without obligations is deleted with the session. Phase 4 creates no `session_effects` rows. Tests: `test/features/pomodoro/data/drift_session_repository_test.dart`, `test/features/pomodoro/application/session_coordinator_test.dart`.
 
+## Implementation status (Phase 5)
+No schema change (still v1, no migration). Details: `docs/MUSIC_LIBRARY.md`.
+- `DriftTrackRepository` and `DriftPlaylistRepository` live in `lib/features/music/data/`.
+- **Identity:** MediaStore `source_key` = `<volume lower-case>:<_ID>`, locator `content://media/<volume>/audio/media/<_ID>`. SAF `source_key` = `<authority>/<documentId>`, locator = the picker's document URI.
+- **Upsert:** idempotent on `UNIQUE(source_kind, source_key)`, chunked at ≤ 500 parameters, one transaction per batch.
+  - The app UUID never changes; `missing`/`denied` rows that reappear are restored.
+  - `corrupt` is kept while size and modified time are unchanged.
+  - Suspicious ID reuse (duration differs by more than 2 s, or unknown duration with changed size and title) marks the old row `missing`, keeps its metadata, and does not catalogue the new audio. Relinking safely would need a new column (proposal only, not approved).
+- **Missing detection:** `markMissingExcept(kind, keyPrefix, seenKeys)` runs only after a complete scan of that volume, in one transaction. No track row is ever deleted by scan, import or playlist deletion.
+- **Availability:** MediaStore `denied` is not persisted (app permission state); a lost SAF grant is persisted as `denied`.
+- **Playlists:**
+  - `name_key` = NFKC → `toUpperCase().toLowerCase()` → `ß`→`ss` → NFKC (`unorm_dart`), with a name length of 1–80 code points after trim. Uniqueness is checked inside the transaction, and the UNIQUE index is the final guard.
+  - Batch add deduplicates and verifies tracks, then appends after the current maximum position.
+  - Reorder and remove use the shift-by-`max+1`-then-final-positions technique.
+  - Delete relies on the FK cascade for memberships, RESTRICT for tracks and SET NULL for `settings.focus_playlist_id`. The settings controller reloads afterwards so a stale ID cannot be written back.
+- **Search:** `LIKE ? ESCAPE '\'` on title/artist (ASCII-only case folding, documented), `ORDER BY title COLLATE NOCASE, id` using `tracks_title_idx`.
+- **Tests:** `test/features/music/data/*`, `test/features/music/application/*`.
+
 ## 6. Migrations / lifecycle
 Use Drift schema snapshots and migration tests; no destructive fallback on upgrade. Test empty install, upgrade with fixtures, transaction rollback, concurrent start and foreign key behavior. On DB corruption provide clear recovery/reset confirmation (settings reset alone not destructive); don't silently delete playlists. Session snapshots are local operational data, not long-term history. Reset settings preserves playlists and original media. Review OS backup exclusions for DB/locators/active state; restore cannot assume URI grants survive. See Security.md.

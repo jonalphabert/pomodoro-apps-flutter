@@ -52,5 +52,14 @@ Implemented in Flutter (see `docs/DESIGN_SYSTEM_IMPLEMENTATION.md`, `docs/PHASE_
 ## Implementation status (Phase 4)
 Setup (3-up preset cards, custom steppers with inline errors, repeats, total/focus summary, truthful "Timer only" note instead of playlist/DND/awake controls, sticky pill Start with loading/disabled reason), Active (desk-clock plate, phase chip as live region, countdown with reserved warning slot, to-scale session bar, cycle markers, Pause/Resume + Stop), Stop confirmation (sheet in portrait, centred dialog in landscape), Recovery and Completion views are built from the Phase 3 components and tokens; no new tokens. Recovery and Completion are portrait-preferred full views rather than sheets over the clock. Widget tests assert tap targets, labels and text contrast for setup in all five themes, and no overflow at 200 % text on 320×568, 640×360, 844×390, 390×844 and 1280×800. Quick start card and the Progress tab remain out of scope (spec gap).
 
+## Implementation status (Phase 5)
+These screens are built only from existing tokens and components; no new tokens:
+- **Music Library:** header with Refresh and Import, live-region notices (scanning with Cancel, access off with Try again / Open settings / Import, scan and import results), first-use explanation, a Songs / Playlists segmented control, search with clear, a lazy song list, and an unavailable banner.
+- **Playlist detail:** Add songs / Rename / Delete; drag handles plus Move up / Move down / Remove buttons, so drag is optional.
+- **Add songs picker**, and the **name, add-to-playlist and delete sheets.** Sheets appear in portrait; in landscape they become a centred dialog of at most 460 dp.
+- **Focus music tile on Setup.** It replaces the Phase 4 "Timer only" note and still says playback, cues and DND come later.
+
+Song rows have no play action until Phase 6. Their semantics do not promise playback, and they announce unknown length and the reason a song is unavailable. Widget tests cover all five themes at 200 % text on 320×568, with Android tap-target and labelled-target guidelines.
+
 ## 7. Deliverables
 Design prototype must map all tokens to semantic names, show five themes across main screens, responsive layouts and interaction states. Handoff includes component catalog, token table, navigation and state map. Implement visual choices only after reviewing against PRD; no new features via visual design alone.

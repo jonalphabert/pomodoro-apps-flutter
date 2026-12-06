@@ -31,3 +31,14 @@ Non-root Docker, pinned toolchain, minimal privileges, no host Docker socket, no
 
 ## Security acceptance
 Test denied/revoked permissions, corrupt audio, malformed metadata, path containment, SQL values, DND user override + force-stop recovery, backup/restore behavior, release log redaction, service permissions, manifest diff, no unexpected network calls in offline mode. Report findings with evidence and severity; no claim of security audit or compliance without testing.
+
+## Implementation status (Phase 5)
+Local music library (`docs/MUSIC_LIBRARY.md`, report §11):
+- **Manifest:** only `READ_MEDIA_AUDIO` and `READ_EXTERNAL_STORAGE` with `maxSdkVersion="32"`. Confirmed with aapt2 on the debug APK. There is no write/manage storage permission and no network code; `INTERNET` appears only from Flutter's debug tooling.
+- **When the app prompts:** only after the user taps Scan; never on startup or Focus. SAF import takes a persistable read grant, which is verified through `persistedUriPermissions`; providers without durable grants are reported, not imported.
+- **File access:** no file paths are read. `content://` locators are opened read-only through `ContentResolver`. Original media is never written, renamed, deleted or copied.
+- **Untrusted input:** platform values are type-checked in Dart. Metadata is stripped of control and bidi characters and capped (text 200 code points, keys 1024, MIME 100).
+- **Database:** SQL is parameterised, and `LIKE` uses `ESCAPE`. No BLOBs.
+- **Logs:** categories and counts only. Repository errors are wrapped in `AppFailure`, so SQL parameters (titles) cannot reach the logs, and Kotlin does not log. A test asserts that no titles, keys or URIs appear.
+- **Backups:** still disabled, so non-portable locators and grants are not backed up.
+- **Not tested:** device behaviour of permissions, grants and provider quirks (no phone).
