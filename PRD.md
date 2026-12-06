@@ -51,6 +51,11 @@ Background: foreground active screen is the guaranteed target. Best-effort cues 
 - Display title (filename fallback), artist (Unknown fallback), duration, optional artwork; searchable list, sorted by title with deterministic ties; refresh explicit. No duplicate entries for same source identifier. Missing/invalid files never crash; mark unavailable and skip boundedly, retain playlist references for relink. No deletion of original files.
 - Playlist name 1–80 chars, trim, case-insensitive unique proposed. Add multiple tracks, reorder, remove tracks, delete playlist with confirmation (does not delete audio). Empty playlists allowed but not playable. MVP one track once per playlist.
 - Player: progress/seek, play/pause, previous (restart current if >3 seconds), next, repeat off/all/one, shuffle with stable queue, playback error states. Mini-player on portrait tabs when track loaded; collapse when none. Local metadata only. Standalone playback can continue while app backgrounded if OS allows.
+- Phase 6 implementation clarifications (no scope change, `docs/MUSIC_PLAYER.md`):
+  - A song tap queues the full displayed list (current search) starting at that song. A playlist Play queues the playlist order.
+  - Stop clears the queue. Shuffle and repeat are runtime only, default off.
+  - Interruptions never auto-resume (the conservative default below).
+  - Until Phase 7, starting a session stops standalone playback and clears its queue; the queue-position snapshot below is not yet kept. Phase 7 decides whether to keep the snapshot (for an explicit later resume only) or drop it from this rule.
 - Starting Pomodoro stops standalone ownership, snapshots queue position, loads selected focus playlist at start (even if same playlist). Standalone playback does not auto-resume when session ends. Focus default repeat-all to cover long sessions; shuffle uses config if enabled. User/media pause during focus suppresses auto-resume until explicit in-app resume-music; break/warning blocks play/seek/next/previous that could initiate playback (non-play actions no-op during blocked window). Calls/headset disconnect/audio focus loss: pause; no automatic restart after unsafe interruption unless verified transient and focus state permits, with conservative default requiring user resume.
 
 ## 7. Settings

@@ -132,5 +132,13 @@ No schema change (still v1, no migration). Details: `docs/MUSIC_LIBRARY.md`.
 - **Search:** `LIKE ? ESCAPE '\'` on title/artist (ASCII-only case folding, documented), `ORDER BY title COLLATE NOCASE, id` using `tracks_title_idx`.
 - **Tests:** `test/features/music/data/*`, `test/features/music/application/*`.
 
+## Implementation status (Phase 6)
+No schema change (still v1, no migration). Details: `docs/MUSIC_PLAYER.md`.
+- **Queue:** runtime only. Queue, position, shuffle and repeat are not persisted, and nothing is restored after process death. Persisting them would need a new table or columns, which is not proposed.
+- **New read:** `TrackRepository.orderedIds({query, limit = 20000})` is a single ID-only query with the same filter and order as the song list (`ORDER BY title COLLATE NOCASE, id`, `LIKE ? ESCAPE '\'`). It snapshots the queue for a library tap.
+- **Writes:**
+  - `settings.music_gain` is written through `SettingsController.change` once per slider release (finite 0..1; NaN/∞ rejected by `AppSettings` validation).
+  - `tracks.availability` is set to `corrupt` through the existing `setAvailability` only when the decoder rejects a file that the resolver still reports as readable. Transient failures and permission-off mark nothing.
+
 ## 6. Migrations / lifecycle
 Use Drift schema snapshots and migration tests; no destructive fallback on upgrade. Test empty install, upgrade with fixtures, transaction rollback, concurrent start and foreign key behavior. On DB corruption provide clear recovery/reset confirmation (settings reset alone not destructive); don't silently delete playlists. Session snapshots are local operational data, not long-term history. Reset settings preserves playlists and original media. Review OS backup exclusions for DB/locators/active state; restore cannot assume URI grants survive. See Security.md.

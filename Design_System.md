@@ -59,7 +59,22 @@ These screens are built only from existing tokens and components; no new tokens:
 - **Add songs picker**, and the **name, add-to-playlist and delete sheets.** Sheets appear in portrait; in landscape they become a centred dialog of at most 460 dp.
 - **Focus music tile on Setup.** It replaces the Phase 4 "Timer only" note and still says playback, cues and DND come later.
 
-Song rows have no play action until Phase 6. Their semantics do not promise playback, and they announce unknown length and the reason a song is unavailable. Widget tests cover all five themes at 200 % text on 320×568, with Android tap-target and labelled-target guidelines.
+In Phase 5, song rows had no play action. Their semantics do not promise playback, and they announce unknown length and the reason a song is unavailable. Widget tests cover all five themes at 200 % text on 320×568, with Android tap-target and labelled-target guidelines.
+
+## Implementation status (Phase 6)
+Standalone player screens (`docs/MUSIC_PLAYER.md` §9). One new shared component; no new tokens:
+- **`AppPercentSlider`** (`lib/shared/widgets/`): a labelled 0–100 % slider. It previews while dragging and commits on release, and its semantics read "<label> N%". It is used for Music volume in Settings ("Sound") and on the player.
+- **Full player (`/player`):**
+  - header with Close / Now playing / source label / Open queue;
+  - placeholder artwork tile (radius 28, no artwork pipeline); issue banner as a live region;
+  - seek bar with a local drag preview, disabled for unknown duration;
+  - Previous / Play-Pause / Next; Shuffle and Repeat pills whose state is in the label;
+  - volume; "Stop and clear queue".
+  - Landscape uses two columns, and there is an empty state.
+- **Mini-player:** the existing `MiniPlayerBar` gained a status line, a Next button ("Next track") and a thin progress line excluded from semantics. It sits above the floating nav bar in the shell's bottom column and is shown only while a standalone queue exists.
+- **Queue sheet:** a lazy list in effective order with the current entry marked. It is a sheet in portrait and a centred dialog (≤ 460 dp) in landscape.
+- **Playlist detail:** a primary Play button (disabled with a reason when empty); "Add songs" became secondary; member rows play on tap.
+- Widget tests cover five themes at 200 % text with tap-target and labelled-target guidelines, plus landscape. TalkBack is not tested on a device.
 
 ## 7. Deliverables
 Design prototype must map all tokens to semantic names, show five themes across main screens, responsive layouts and interaction states. Handoff includes component catalog, token table, navigation and state map. Implement visual choices only after reviewing against PRD; no new features via visual design alone.

@@ -42,3 +42,21 @@ Local music library (`docs/MUSIC_LIBRARY.md`, report §11):
 - **Logs:** categories and counts only. Repository errors are wrapped in `AppFailure`, so SQL parameters (titles) cannot reach the logs, and Kotlin does not log. A test asserts that no titles, keys or URIs appear.
 - **Backups:** still disabled, so non-portable locators and grants are not backed up.
 - **Not tested:** device behaviour of permissions, grants and provider quirks (no phone).
+
+## Implementation status (Phase 6)
+Standalone player (`docs/MUSIC_PLAYER.md`, report §10):
+- **New permissions** (normal, install-time):
+  - `WAKE_LOCK` (audio_service), `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`.
+  - `ACCESS_NETWORK_STATE` is merged from Media3 1.4.1. The app has no network source or proxy; removal with `tools:node="remove"` is an option after a device test.
+  - No `POST_NOTIFICATIONS` request: media-session notifications are exempt from the runtime requirement for media playback.
+  - Confirmed with aapt2 on the debug APK.
+- **Exported components:**
+  - `com.ryanheise.audioservice.AudioService` is `exported="false"` with `foregroundServiceType="mediaPlayback"`.
+  - `MediaButtonReceiver` is `exported="false"`.
+  - `androidResumeOnClick: false`, so a media button cannot cold-start playback without the UI.
+  - The service runs in the foreground only while playing (`androidStopForegroundOnPause: true`); there is no silent keep-alive track.
+- **Lock-screen privacy:** the media session publishes title, artist and duration only; there is no artwork, no URI and no file path. `MediaItem.id` is `track:<uuid>`. Title and artist are visible on the lock screen while music plays, as in any music app; this is accepted for MVP.
+- **Sources:** only `content://` locators from `SourceResolver`, re-resolved before each load and opened read-only. The just_audio proxy is disabled. Media is never written, copied or cached.
+- **Logs:** coordinator logs use category `player` with failure kinds only. A test asserts that no titles, keys or URIs appear in them. The plugins' own logcat output (ExoPlayer, audio_service) is outside app control and is **not yet audited** on a device.
+- **Safety:** volume and audio route are never forced; gain is app-relative. Headset unplug and interruptions pause, and nothing auto-resumes.
+- **Not tested:** all of the above on a device (no phone).

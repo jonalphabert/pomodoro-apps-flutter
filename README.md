@@ -28,7 +28,7 @@ FocusFlow combines a configurable Pomodoro timer, a landscape desk clock, and an
 The requested `Claude.md` and `Agent.md` use canonical tool-recognized names `CLAUDE.md` and `AGENTS.md` (avoids case-only filename collisions on Windows). `IMPLEMENTATION_PROMPT.md` is the recommended first prompt for the coding agent. `SOURCES.md` lists reference documentation.
 
 ## Technical direction
-Flutter stable + Dart, Material 3 with custom tokens, Riverpod, go_router, SQLite via Drift, just_audio, audio_service/audio_session as justified, Android Kotlin adapters via platform channels. Verify compatibility and lock versions before implementing. No backend, account, cloud sync, analytics or billing SDK in MVP.
+Flutter stable + Dart, Material 3 with custom tokens, Riverpod, go_router, SQLite via Drift, just_audio, audio_service/audio_session as justified, Android Kotlin adapters via platform channels. Verify compatibility and lock versions before implementing. Since Phase 6 the audio stack is pinned at just_audio 0.10.6, audio_service 0.18.19 and audio_session 0.2.4 (all MIT). One engine is exposed to the system media controls; see `docs/MUSIC_PLAYER.md`. No backend, account, cloud sync, analytics or billing SDK in MVP.
 
 ## Development workflow (Docker-first)
 Everything runs in the pinned dev container (`docker/Dockerfile`, `compose.yaml`): Flutter 3.50.1 / Dart 3.14.0, JDK 21, Android SDK 36, AGP 9.3.1, Gradle 9.5.0. No host Flutter/Java/Android SDK is needed. Details and evidence: `docs/TECHNICAL_FEASIBILITY.md`, `docs/PHASE_02_IMPLEMENTATION_REPORT.md`.

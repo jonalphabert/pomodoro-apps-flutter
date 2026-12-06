@@ -70,3 +70,23 @@ Phase 5 (Local Music Library, see `docs/PHASE_05_IMPLEMENTATION_REPORT.md` §8):
 - **Benchmarks:** `music_benchmark_test.dart` and the 10k scan test print `BENCH` lines. They are host measurements, not device evidence.
 - **Not tested:** API ≤ 32 / 33+ permission dialogs, real MediaStore discovery, removable storage, SAF grants across restart, `MediaMetadataRetriever`, TalkBack and profile timings. These need a phone; a device-only `integration_test/music_library_test.dart` is still to be written.
 - **Widget tests:** the real channel never answers under `flutter_test`, so they must override `mediaLibraryProvider`.
+
+Phase 6 (Standalone Music Player, see `docs/PHASE_06_IMPLEMENTATION_REPORT.md` §8):
+- **Test doubles:** `test/helpers/fake_player.dart` provides three fakes. No test touches a plugin or real audio.
+  - `FakeMusicEngine` records native calls in order and supports load gates, per-URI failures, stale-token errors, stuck stop and pending `play()` futures.
+  - `FakeAudioFocus` controls focus grant and interruption/noisy events.
+  - `FakeSystemMedia` captures the published state and sends system commands.
+  - Shuffle uses a seeded `Random` (`playbackRandomProvider`); timeouts are injected (`playerTimeoutsProvider`), so there are no real sleeps.
+- **Coverage:**
+  - T18 queue/shuffle/repeat/previous threshold (2999/3000/3001 ms)/seek, at domain and controller level.
+  - T17 playback skip, corrupt marking, permission-off and bounded all-invalid.
+  - T19 with fake focus events only.
+  - T03/T11-style races for standalone playback: rapid A→B, stop or pause during load, stale error tokens, ghost playback, repeated start/stop.
+  - System command routing, gain persistence and failure, the temporary session exclusion (including through the real `SessionCoordinator`) and log redaction.
+  - T20/T21 player, queue and mini-player in five themes at 200 % text, plus landscape.
+- **Benchmark:** `BENCH queue10k_build_shuffle_ms` is a host/container figure only.
+- **Not tested (needs a phone):**
+  - background playback, the notification, lock screen and media buttons (including no cold-start resume);
+  - calls, other-app focus, headset unplug, Bluetooth;
+  - real decoding of corrupt files, the API 34+ foreground-service type, TalkBack, profile timings and battery.
+  - The checklist is in `docs/MUSIC_PLAYER.md` §13. A device-only `integration_test` for playback is still to be written.
