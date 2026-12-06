@@ -23,6 +23,18 @@ class SettingsController extends AsyncNotifier<AppSettings> {
     return run;
   }
 
+  /// Re-reads storage (serialised with pending changes). Used after a
+  /// write elsewhere changed the row, e.g. a deleted focus playlist that
+  /// the foreign key set to NULL.
+  Future<void> reload() {
+    final run = _tail.then((_) async {
+      final fresh = await ref.read(settingsRepositoryProvider).load();
+      if (ref.mounted) state = AsyncData(fresh);
+    });
+    _tail = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
   Future<void> _apply(AppSettings Function(AppSettings current) change) async {
     final current = await future;
     final next = change(current);

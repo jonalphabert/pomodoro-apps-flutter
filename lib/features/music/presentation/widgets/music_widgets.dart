@@ -6,7 +6,9 @@ import '../../../../shared/widgets/app_button.dart';
 /// Presentation-only music components (Design_System §4). They take display
 /// values and callbacks; no scanning, playback or playlist logic lives here.
 
-String formatTrackDuration(Duration d) {
+/// `null` (unknown length) renders as an en dash, never as a fake 0:00.
+String formatTrackDuration(Duration? d) {
+  if (d == null) return '–';
   final s = d.inSeconds < 0 ? 0 : d.inSeconds;
   final h = s ~/ 3600;
   final m = (s % 3600) ~/ 60;
@@ -76,9 +78,14 @@ class TrackRow extends StatelessWidget {
 
   /// `null` → "Unknown artist".
   final String? artist;
-  final Duration duration;
+
+  /// `null` = unknown length (shown as a dash, announced as unknown).
+  final Duration? duration;
   final TrackRowStatus status;
   final String? unavailableReason;
+
+  /// `null` = the row has no primary action (e.g. no player yet); its
+  /// semantics then do not promise playback.
   final VoidCallback? onTap;
   final VoidCallback? onMore;
 
@@ -90,9 +97,15 @@ class TrackRow extends StatelessWidget {
     final unavailable = status == TrackRowStatus.unavailable;
     final playing = status == TrackRowStatus.nowPlaying;
     final dur = formatTrackDuration(duration);
+    final spokenDur = duration == null ? 'unknown length' : dur;
+    final verb = playing
+        ? 'Now playing '
+        : onTap != null
+        ? 'Play '
+        : '';
     final semantic = unavailable
         ? '$title by $artistLabel, unavailable${unavailableReason == null ? '' : ': $unavailableReason'}'
-        : '${playing ? 'Now playing' : 'Play'} $title by $artistLabel, $dur';
+        : '$verb$title by $artistLabel, $spokenDur';
 
     return Row(
       children: [

@@ -1,5 +1,6 @@
 package dev.focusflow.focusflow
 
+import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
@@ -7,6 +8,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var media: MediaLibraryChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Narrow clock adapter for the Pomodoro engine (Architecture.md §3/§5).
@@ -25,6 +28,31 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // Read-only music library adapter (Phase 5, docs/MUSIC_LIBRARY.md).
+        media = MediaLibraryChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        media?.dispose()
+        media = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray,
+    ) {
+        if (media?.onRequestPermissionsResult(requestCode, grantResults) == true) return
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    // FlutterActivity is not a ComponentActivity, so the Activity Result API
+    // is unavailable; the classic callback is the supported path here.
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (media?.onActivityResult(requestCode, resultCode, data) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun bootCount(): Int? =

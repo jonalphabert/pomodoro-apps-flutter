@@ -10,6 +10,7 @@ import '../application/session_state.dart';
 import '../application/setup_controller.dart';
 import '../domain/pomodoro_config.dart';
 import 'session_text.dart';
+import 'widgets/focus_music_tile.dart';
 import 'widgets/preset_card.dart';
 
 /// Pomodoro setup (PRD §3, AC01). Portrait preferred via the shell.
@@ -109,8 +110,8 @@ class FocusSetupScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 _Summary(config: config),
-                const SizedBox(height: AppSpacing.sm),
-                const _TimerOnlyNote(),
+                const SizedBox(height: AppSpacing.lg),
+                const FocusMusicTile(),
                 if (session.error != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   _ErrorNote(message: session.error!),
@@ -266,41 +267,6 @@ class _Summary extends StatelessWidget {
                     style: text.bodyMedium!.copyWith(color: t.textSecondary),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Truthful status of deferred features: no toggles, no permission prompts.
-class _TimerOnlyNote extends StatelessWidget {
-  const _TimerOnlyNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final t = FocusFlowTokens.of(context);
-    return Semantics(
-      container: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.music_off_outlined,
-              color: t.textSecondary,
-              size: AppSizes.iconSm,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: Text(
-                'Timer only. Focus music, sound cues and Do Not Disturb '
-                'arrive in later updates.',
-                style: text.bodyMedium!.copyWith(color: t.textSecondary),
               ),
             ),
           ],

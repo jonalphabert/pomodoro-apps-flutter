@@ -116,11 +116,15 @@ void main() {
         find.text('4 cycles · 1 h 40 min focus · final break included'),
         findsOneWidget,
       );
+      // Phase 5: optional focus music replaces the timer-only note; with
+      // no playlist selected the session is still timer-only and the
+      // note still says playback, cues and DND come later.
       expect(
-        find.text(
-          'Timer only. Focus music, sound cues and Do Not '
-          'Disturb arrive in later updates.',
-        ),
+        find.bySemanticsLabel('Focus music: None · timer only. Change'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('sound cues and Do Not Disturb arrive in later'),
         findsOneWidget,
       );
       expect(find.byType(Switch), findsNothing, reason: 'no fake toggles');

@@ -15,6 +15,8 @@ dependencies:
   go_router: 18.1.4
   drift: 2.35.4
   drift_flutter: 0.3.1
+  # Unicode normalisation for playlist name_key (Database_local.md §5). MIT, pure Dart.
+  unorm_dart: 0.3.3
 
 dev_dependencies:
   flutter_test:

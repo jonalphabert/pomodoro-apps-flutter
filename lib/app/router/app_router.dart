@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/music/presentation/music_library_screen.dart';
+import '../../features/music/presentation/playlist_detail_screen.dart';
 import '../../features/pomodoro/application/session_coordinator.dart';
 import '../../features/pomodoro/presentation/focus_setup_screen.dart';
 import '../../features/pomodoro/presentation/session_screen.dart';
@@ -87,10 +88,7 @@ GoRouter buildRouter({
                         showHomeAction: true,
                       );
                     }
-                    return const PlaceholderView(
-                      title: 'Playlist',
-                      message: 'Playlist detail arrives with the Local Music Library phase.',
-                    );
+                    return PlaylistDetailScreen(playlistId: id!);
                   },
                 ),
               ],

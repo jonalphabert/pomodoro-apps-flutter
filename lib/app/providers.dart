@@ -7,6 +7,13 @@ import '../core/clock/platform_session_clock.dart';
 import '../core/database/app_database.dart';
 import '../core/id/session_id.dart';
 import '../core/logging/app_logger.dart';
+import '../features/music/data/drift_playlist_repository.dart';
+import '../features/music/data/drift_track_repository.dart';
+import '../features/music/data/platform_media_library.dart';
+import '../features/music/domain/focus_music.dart';
+import '../features/music/domain/media_library_port.dart';
+import '../features/music/domain/playlist_repository.dart';
+import '../features/music/domain/track_repository.dart';
 import '../features/pomodoro/application/cue_sink.dart';
 import '../features/pomodoro/data/drift_session_repository.dart';
 import '../features/pomodoro/domain/session_repository.dart';
@@ -54,4 +61,46 @@ final cueSinkProvider = Provider<CueSink>(
 
 final sessionIdGeneratorProvider = Provider<String Function()>(
   (ref) => newUuidV4,
+);
+
+/// UUID v4 for app entities (tracks, playlists). Tests may override.
+final entityIdGeneratorProvider = Provider<String Function()>(
+  (ref) => newUuidV4,
+);
+
+/// UTC epoch milliseconds for persisted timestamps (not for timing).
+final wallClockMsProvider = Provider<int Function()>(
+  (ref) =>
+      () => DateTime.now().millisecondsSinceEpoch,
+);
+
+/// Platform media access (Android adapter; explicit "unsupported" elsewhere).
+/// Tests override it with a fake; nothing here runs at startup.
+final mediaLibraryProvider = Provider<MediaLibraryPort>(
+  (ref) => platformMediaLibrary(),
+);
+
+final trackRepositoryProvider = Provider<TrackRepository>(
+  (ref) => DriftTrackRepository(
+    ref.watch(appDatabaseProvider),
+    newId: ref.watch(entityIdGeneratorProvider),
+    nowMs: ref.watch(wallClockMsProvider),
+  ),
+);
+
+final _driftPlaylistRepositoryProvider = Provider<DriftPlaylistRepository>(
+  (ref) => DriftPlaylistRepository(
+    ref.watch(appDatabaseProvider),
+    newId: ref.watch(entityIdGeneratorProvider),
+    nowMs: ref.watch(wallClockMsProvider),
+  ),
+);
+
+final playlistRepositoryProvider = Provider<PlaylistRepository>(
+  (ref) => ref.watch(_driftPlaylistRepositoryProvider),
+);
+
+/// Public music contract used by the Pomodoro setup at Start.
+final focusMusicQueryProvider = Provider<FocusMusicQuery>(
+  (ref) => ref.watch(_driftPlaylistRepositoryProvider),
 );

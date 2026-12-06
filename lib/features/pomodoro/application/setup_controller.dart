@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../music/domain/focus_music.dart';
 import '../../settings/application/settings_controller.dart';
 import '../../settings/domain/app_settings.dart';
 import '../domain/pomodoro_config.dart';
@@ -82,12 +83,25 @@ class SetupController extends Notifier<SetupDraft> {
   void setCycles(int? cycles) => _set(state.copyWith(cycles: () => cycles));
 
   /// Captures an immutable snapshot of the valid setup plus the relevant
-  /// existing preferences (recorded as intent only in Phase 4).
+  /// existing preferences (recorded as intent only; nothing plays).
+  ///
+  /// Focus music (Phase 5): the selected playlist's ordered track IDs are
+  /// snapshotted through the public [FocusMusicQuery]. A missing, empty or
+  /// unplayable playlist - or a failed read - starts timer-only; music
+  /// never blocks the timer.
   Future<StartOutcome> start() async {
     final config = state.validation.config;
     if (config == null) return StartOutcome.rejected;
     final s =
         ref.read(settingsControllerProvider).value ?? AppSettings.defaults;
+    var music = FocusMusicSnapshot.timerOnly;
+    try {
+      music = await ref
+          .read(focusMusicQueryProvider)
+          .snapshotFor(s.focusPlaylistId);
+    } catch (e) {
+      ref.read(appLoggerProvider).warning('setup', 'focus music skipped', e);
+    }
     return ref
         .read(sessionCoordinatorProvider.notifier)
         .start(
@@ -96,7 +110,8 @@ class SetupController extends Notifier<SetupDraft> {
             focusSeconds: config.focusSeconds,
             breakSeconds: config.breakSeconds,
             cycles: config.cycles,
-            playlistId: s.focusPlaylistId,
+            playlistId: music.playlistId,
+            trackIds: music.trackIds,
             shuffle: s.focusShuffle,
             cueEnabled: s.cueEnabled,
             hapticEnabled: s.hapticEnabled,

@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Phase 5 music library (Security.md "Permissions"): read-only shared
+         audio, requested only when the user taps Scan / Refresh. No
+         MANAGE_EXTERNAL_STORAGE, no WRITE_EXTERNAL_STORAGE, no image/video. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <application
         android:label="FocusFlow"
         android:allowBackup="false"

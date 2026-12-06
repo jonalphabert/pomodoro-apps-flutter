@@ -8,11 +8,13 @@ import 'package:focusflow/app/app.dart';
 import 'package:focusflow/app/providers.dart';
 import 'package:focusflow/app/router/app_router.dart';
 import 'package:focusflow/core/database/app_database.dart';
+import 'package:focusflow/features/music/domain/media_library_port.dart';
 import 'package:focusflow/features/settings/domain/app_settings.dart';
 import 'package:focusflow/features/settings/domain/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_clock.dart';
+import '../helpers/fake_media_library.dart';
 import '../helpers/session_harness.dart';
 import '../helpers/test_database.dart';
 
@@ -89,6 +91,10 @@ void main() {
         _app([
           appDatabaseProvider.overrideWithValue(db),
           sessionClockProvider.overrideWithValue(FakeSessionClock()),
+          // The real channel never answers under flutter_test.
+          mediaLibraryProvider.overrideWithValue(
+            FakeMediaLibrary(permission: MediaPermission.notGranted),
+          ),
           if (initial != null)
             appRouterProvider.overrideWith(
               (ref) => buildRouter(initialLocation: initial),
@@ -107,7 +113,7 @@ void main() {
       expect(find.text('2 h total'), findsOneWidget);
       await tester.tap(find.text('Music'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('local music library'), findsOneWidget);
+      expect(find.text('Use music you already own'), findsOneWidget);
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Theme'), findsOneWidget);
@@ -171,12 +177,14 @@ void main() {
       expect(find.text('Playlist not found'), findsOneWidget);
     });
 
-    testWidgets('valid playlist id reaches the placeholder', (tester) async {
+    testWidgets('valid but unknown playlist id shows not-found', (
+      tester,
+    ) async {
       await pumpShell(
         tester,
         initial: '/music/playlists/123e4567-e89b-42d3-a456-426614174000',
       );
-      expect(find.text('Playlist'), findsOneWidget);
+      expect(find.text('Playlist not found'), findsOneWidget);
     });
 
     testWidgets('route guard: /session without a session goes to setup', (
