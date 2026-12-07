@@ -669,38 +669,43 @@ void main() {
     });
   });
 
-  group('temporary session exclusion', () {
-    test('engaging stops playback, clears queue, blocks play', () async {
+  group('session reservation (Phase 7, replaces the Phase 6 guard)', () {
+    test('reserve stops playback, clears queue, blocks standalone', () async {
       await playAt(0);
-      await player().setSessionExclusion(true);
+      expect(await player().reserveForSession(), isTrue);
       expect(engine.calls.last, 'stop');
       expect(state().hasQueue, isFalse);
       expect(state().blockedBySession, isTrue);
       expect(focus.releases, greaterThan(0));
       expect(player().playQueue(ids), PlayCommandResult.blocked);
       expect(player().next(), PlayCommandResult.blocked);
+      expect(player().seek(Duration.zero), PlayCommandResult.blocked);
       await system.send(SystemMediaCommand.play);
       await settle();
       expect(engine.playing, isFalse);
     });
 
-    test('start during a pending load invalidates it', () async {
-      final gate = Completer<void>();
-      engine.loadGate = gate;
-      player().playQueue(ids);
-      await settle();
-      await player().setSessionExclusion(true);
-      gate.complete();
-      await settle();
-      expect(engine.playCount, 0);
-    });
+    test(
+      'reserve during a pending load invalidates it (late effect)',
+      () async {
+        final gate = Completer<void>();
+        engine.loadGate = gate;
+        player().playQueue(ids);
+        await settle();
+        await player().reserveForSession();
+        gate.complete();
+        await settle();
+        expect(engine.playCount, 0);
+      },
+    );
 
     test('release never restores playback', () async {
       await playAt(0);
-      await player().setSessionExclusion(true);
-      await player().setSessionExclusion(false);
+      await player().reserveForSession();
+      expect(await player().releaseSession(), isTrue);
       await settle();
       expect(state().hasQueue, isFalse);
+      expect(state().blockedBySession, isFalse);
       expect(engine.playing, isFalse);
       expect(player().playQueue(ids), PlayCommandResult.accepted);
     });
@@ -708,14 +713,202 @@ void main() {
     test('stuck engine stop: muted fallback, controls disabled', () async {
       await playAt(0);
       engine.stopHangs = true;
-      await player().setSessionExclusion(true);
+      expect(await player().reserveForSession(), isFalse);
       expect(engine.volume, 0);
       expect(state().issue!.kind, PlaybackIssueKind.stopUnconfirmed);
       expect(state().controlsEnabled, isFalse);
       engine.stopHangs = false;
-      await player().setSessionExclusion(false);
+      expect(await player().releaseSession(), isTrue);
       expect(state().issue, isNull);
       expect(engine.volume, 0.8);
+    });
+
+    test('system commands are forwarded to the session handler', () async {
+      final got = <SystemMediaCommand>[];
+      player().setSessionCommandHandler((c, {position}) async => got.add(c));
+      await playAt(0); // creates the OS bridge
+      await player().reserveForSession();
+      await system.send(SystemMediaCommand.play);
+      await system.send(SystemMediaCommand.next);
+      expect(got, [SystemMediaCommand.play, SystemMediaCommand.next]);
+      expect(engine.playing, isFalse);
+    });
+  });
+
+  group('focus queue (owner pomodoro)', () {
+    Future<void> focusQueue({int start = 0, Duration? at}) async {
+      await player().reserveForSession();
+      player().loadFocusQueue(
+        ids,
+        startIndex: start,
+        resumeAt: at ?? Duration.zero,
+      );
+      await settle();
+    }
+
+    test('installs repeat-all queue without loading or playing', () async {
+      await focusQueue();
+      expect(state().owner, PlaybackOwner.pomodoro);
+      expect(state().queue!.repeat, PlaybackRepeat.all);
+      expect(state().queue!.shuffle, isFalse);
+      expect(engine.calls, isEmpty);
+      expect(state().intent, PlaybackIntent.pause);
+    });
+
+    test('focusPlay loads, requests focus and plays; repeat/shuffle '
+        'commands cannot change the session order', () async {
+      await focusQueue();
+      expect(player().focusPlay(), PlayCommandResult.accepted);
+      await settle();
+      expect(engine.calls, ['load:1', 'play']);
+      expect(state().isAudible, isTrue);
+      player().setShuffle(true);
+      player().setRepeat(PlaybackRepeat.off);
+      expect(state().queue!.repeat, PlaybackRepeat.all);
+      expect(state().queue!.shuffle, isFalse);
+    });
+
+    test('focusSilence pauses at once and keeps entry and position', () async {
+      await focusQueue();
+      player().focusPlay();
+      await settle();
+      engine.position = const Duration(seconds: 42);
+      expect(await player().focusSilence(), isTrue);
+      expect(engine.playing, isFalse);
+      expect(player().focusCheckpoint!.position, const Duration(seconds: 42));
+      player().focusPlay();
+      await settle();
+      expect(engine.calls.where((c) => c.startsWith('load')), ['load:1']);
+      expect(engine.playing, isTrue, reason: 'resumed in place');
+    });
+
+    test('closed gate: a late load completion never starts audio', () async {
+      await focusQueue();
+      final gate = Completer<void>();
+      engine.loadGate = gate;
+      player().focusPlay();
+      await settle();
+      await player().focusSilence();
+      gate.complete();
+      await settle();
+      expect(engine.playCount, 0);
+    });
+
+    test('closed gate: a ghost play event is paused', () async {
+      await focusQueue();
+      player().focusPlay();
+      await settle();
+      await player().focusSilence();
+      engine.calls.clear();
+      engine.playing = true;
+      engine.emitState(EngineProcessing.ready, isPlaying: true);
+      await settle();
+      expect(engine.calls, contains('pause'));
+    });
+
+    test('closed gate: natural end advances position only', () async {
+      await focusQueue();
+      player().focusPlay();
+      await settle();
+      await player().focusSilence();
+      engine.calls.clear();
+      engine.complete();
+      await settle();
+      expect(state().queue!.position, 1);
+      expect(engine.calls.where((c) => c.startsWith('load')), isEmpty);
+      player().focusPlay();
+      await settle();
+      expect(engine.loadedUri.toString(), loc(2));
+    });
+
+    test('resume point seeks after load (cold recovery)', () async {
+      await focusQueue(start: 2, at: const Duration(seconds: 75));
+      player().focusPlay();
+      await settle();
+      expect(engine.calls, ['load:3', 'seek:75000', 'play']);
+    });
+
+    test('forceMute survives loads and settings; focusPlay lifts it', () async {
+      await focusQueue();
+      player().focusPlay();
+      await settle();
+      await player().focusSilence();
+      expect(await player().forceMute(), isTrue);
+      expect(engine.volume, 0);
+      // A gain change while muted updates state, not the engine (A05).
+      player().previewGain(0.5);
+      expect(engine.volume, 0);
+      expect(state().gain, 0.5);
+      player().focusPlay();
+      await settle();
+      expect(engine.volume, 0.5);
+      expect(engine.playing, isTrue);
+    });
+
+    test('focusPlay is blocked while silence is unconfirmed (A01)', () async {
+      await playAt(0);
+      engine.stopHangs = true;
+      expect(await player().reserveForSession(), isFalse);
+      player().loadFocusQueue(ids);
+      expect(state().issue!.kind, PlaybackIssueKind.stopUnconfirmed);
+      expect(player().focusPlay(), PlayCommandResult.blocked);
+      await settle();
+      expect(engine.playing, isFalse);
+      expect(engine.volume, 0);
+    });
+
+    test('navigation keeps a paused intent (no implicit resume)', () async {
+      await focusQueue();
+      player().focusPlay();
+      await settle();
+      await player().focusSilence();
+      engine.calls.clear();
+      player().focusNavigate(SystemMediaCommand.next);
+      await settle();
+      expect(engine.calls, ['load:2']);
+      expect(engine.playing, isFalse);
+    });
+
+    test('release after focus never restores and unblocks', () async {
+      await focusQueue();
+      player().focusPlay();
+      await settle();
+      expect(await player().releaseSession(), isTrue);
+      expect(state().owner, PlaybackOwner.none);
+      expect(state().hasQueue, isFalse);
+      expect(engine.playing, isFalse);
+      expect(state().blockedBySession, isFalse);
+    });
+
+    test('a stale stop does not release focus of the next owner', () async {
+      await focusQueue();
+      player().focusPlay();
+      await settle();
+      final releasesBefore = focus.releases;
+      final stopping = player().releaseSession();
+      // The next session reserves and starts before the stop settles.
+      await player().reserveForSession();
+      player().loadFocusQueue(ids);
+      player().focusPlay();
+      await stopping;
+      await settle();
+      expect(engine.playing, isTrue);
+      expect(focus.releases - releasesBefore, lessThanOrEqualTo(1));
+      expect(focus.held, contains(FocusLease.music));
+    });
+
+    test('system media hides Play and navigation when not permitted', () async {
+      await focusQueue();
+      player().focusPlay();
+      await settle();
+      player().setSessionControls(play: false, navigation: false);
+      await settle();
+      expect(system.last!.canPlay, isFalse);
+      expect(system.last!.canSkipNext, isFalse);
+      expect(system.last!.canSeek, isFalse);
+      player().setSessionControls(play: false, navigation: true);
+      await settle();
+      expect(system.last!.canSkipNext, isTrue);
     });
   });
 

@@ -39,6 +39,9 @@ class SettingsScreen extends ConsumerWidget {
     final keepAwake = ref.watch(
       settingsControllerProvider.select((s) => s.value?.keepAwake),
     );
+    final cueEnabled = ref.watch(
+      settingsControllerProvider.select((s) => s.value?.cueEnabled),
+    );
     final themeName = ref.watch(activeThemeProvider).displayName;
     final t = FocusFlowTokens.of(context);
     final text = Theme.of(context).textTheme;
@@ -55,7 +58,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Cue sound, focus mode and more arrive in later phases.',
+                'Focus mode and more arrive in later phases.',
                 style: text.body.copyWith(color: t.textSecondary),
               ),
               const AppSectionHeader(title: 'Appearance'),
@@ -71,7 +74,30 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
               const AppSectionHeader(title: 'Sound'),
-              const AppSettingsGroup(children: [_MusicVolumeTile()]),
+              AppSettingsGroup(
+                children: [
+                  const _MusicVolumeTile(),
+                  AppSettingsTile.toggle(
+                    icon: Icons.notifications_active_outlined,
+                    title: 'Countdown cue',
+                    subtitle:
+                        'Short tone at 5, 4, 3, 2, 1 seconds. Music pauses '
+                        'first. Applies from the next session.',
+                    value: cueEnabled ?? true,
+                    onChanged: cueEnabled == null
+                        ? null
+                        : (on) => _change(
+                            context,
+                            ref,
+                            (s) => s.copyWith(cueEnabled: on),
+                          ),
+                  ),
+                  _CueVolumeTile(
+                    onSave: (v) =>
+                        _change(context, ref, (s) => s.copyWith(cueGain: v)),
+                  ),
+                ],
+              ),
               const AppSectionHeader(title: 'Session'),
               AppSettingsGroup(
                 children: [
@@ -112,6 +138,55 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Countdown cue gain (settings.cue_gain), independent of music gain. It is
+/// captured into the next session's config snapshot, so a running session
+/// keeps its value. Local while dragging, saved once on release.
+class _CueVolumeTile extends ConsumerStatefulWidget {
+  const _CueVolumeTile({required this.onSave});
+
+  final Future<void> Function(double) onSave;
+
+  @override
+  ConsumerState<_CueVolumeTile> createState() => _CueVolumeTileState();
+}
+
+class _CueVolumeTileState extends ConsumerState<_CueVolumeTile> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = ref.watch(
+      settingsControllerProvider.select(
+        (s) => (gain: s.value?.cueGain, on: s.value?.cueEnabled),
+      ),
+    );
+    final usable = v.gain != null && v.on == true;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: AppPercentSlider(
+        label: 'Cue volume',
+        icon: Icons.volume_up_outlined,
+        value: _drag ?? v.gain ?? 1,
+        helper: usable
+            ? 'Separate from music volume. System volume is not changed.'
+            : 'Turn on the countdown cue to adjust its volume.',
+        onChanged: usable ? (x) => setState(() => _drag = x) : null,
+        onChangeEnd: usable
+            ? (x) async {
+                await widget.onSave(x);
+                if (mounted) setState(() => _drag = null);
+              }
+            : null,
       ),
     );
   }

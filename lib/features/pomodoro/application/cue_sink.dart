@@ -21,3 +21,19 @@ class LoggingCueSink implements CueSink {
         'audible=${event.audible}',
   );
 }
+
+/// Forwards committed cue events to the sink attached at runtime (the
+/// app-level AudioCoordinator), so the session coordinator never depends
+/// on the audio layer and there is no provider cycle. Without a target the
+/// fallback (logging) receives the event: visual warning only.
+class CueRelay implements CueSink {
+  CueRelay(this._fallback);
+
+  final CueSink _fallback;
+
+  /// Attached by the audio coordinator; `null` when none exists.
+  CueSink? target;
+
+  @override
+  void dispatch(CueEvent event) => (target ?? _fallback).dispatch(event);
+}

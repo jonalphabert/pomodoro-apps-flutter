@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/design_harness.dart';
 import '../../../helpers/fake_clock.dart';
+import '../../../helpers/fake_player.dart';
 import '../../../helpers/session_harness.dart';
 import '../../../helpers/test_database.dart';
 
@@ -66,6 +67,7 @@ class Harness {
   late final FakeScheduler scheduler;
   final cues = RecordingCueSink();
   final orientation = RecordingOrientationPort();
+  final cuePlayer = FakeCuePlayer();
   int _ids = 0;
 
   List<Override> get overrides => [
@@ -76,6 +78,9 @@ class Harness {
     cueSinkProvider.overrideWithValue(cues),
     orientationPortProvider.overrideWithValue(orientation),
     sessionIdGeneratorProvider.overrideWithValue(() => 'w-${++_ids}'),
+    // Phase 7: no plugin audio in widget tests.
+    cuePlayerProvider.overrideWithValue(cuePlayer),
+    audioFocusProvider.overrideWithValue(FakeAudioFocus()),
   ];
 
   Future<void> pump(WidgetTester tester) async {
@@ -217,6 +222,8 @@ void main() {
       expect(find.text('25:00'), findsOneWidget);
       expect(find.text('Cycle 1 of 4'), findsOneWidget);
       expect(find.text('Next: Break · 5 min'), findsOneWidget);
+      // Phase 7 music slot is wired through the router (no playlist here).
+      expect(find.text('Timer only · no playlist'), findsOneWidget);
       expect((h.repo as InMemorySessionRepository).stored!.sessionId, 'w-1');
       expect(h.scheduler.pendingCount, 1);
       expect(h.orientation.calls.last, OrientationPreference.landscape);

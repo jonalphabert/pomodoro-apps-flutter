@@ -48,16 +48,34 @@ class AudioSessionFocus implements AudioFocusPort {
     return session;
   }
 
+  /// Leases currently granted (Phase 7: music and/or cue).
+  final _held = <FocusLease>{};
+
   @override
-  Future<bool> activate() async {
+  Future<bool> activate({FocusLease lease = FocusLease.music}) async {
     await configure();
-    return (await _session!).setActive(true);
+    if (lease == FocusLease.cue && _held.contains(FocusLease.music)) {
+      // Music already holds full focus: the cue plays under it.
+      _held.add(FocusLease.cue);
+      return true;
+    }
+    final granted = await (await _session!).setActive(
+      true,
+      // A cue alone asks for transient may-duck focus, so another app is
+      // ducked for the warning window instead of losing focus for good.
+      androidAudioFocusGainType: lease == FocusLease.cue
+          ? AndroidAudioFocusGainType.gainTransientMayDuck
+          : null,
+    );
+    if (granted) _held.add(lease);
+    return granted;
   }
 
   @override
-  Future<void> release() async {
+  Future<void> release({FocusLease lease = FocusLease.music}) async {
+    _held.remove(lease);
     final session = _session;
-    if (session == null) return;
+    if (session == null || _held.isNotEmpty) return;
     await (await session).setActive(false);
   }
 }

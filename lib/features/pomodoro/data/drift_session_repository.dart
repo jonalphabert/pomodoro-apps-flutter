@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
@@ -14,7 +16,8 @@ import '../domain/session_snapshot.dart';
 ///   can never overwrite a newer state.
 /// * Clearing refuses while a `session_effects` row carries a cleanup
 ///   obligation; Phase 4 creates none and never deletes one.
-class DriftSessionRepository implements SessionRepository {
+class DriftSessionRepository
+    implements SessionRepository, PlaybackSnapshotRepository {
   DriftSessionRepository(this._db);
 
   final AppDatabase _db;
@@ -99,6 +102,89 @@ class DriftSessionRepository implements SessionRepository {
       return ClearOutcome.cleared;
     });
   });
+
+  // ------------------------------------------------ playback snapshot
+
+  @override
+  Future<String?> readPlaybackSnapshot(String sessionId) => _guard(() async {
+    final row = await (_db.select(
+      _db.sessionEffects,
+    )..where((t) => t.sessionId.equals(sessionId))).getSingleOrNull();
+    return row?.playbackSnapshotJson;
+  });
+
+  @override
+  Future<bool> writePlaybackSnapshot(
+    String sessionId,
+    String json, {
+    required int seq,
+    required int nowMs,
+  }) => _guard(() async {
+    return _db.transaction(() async {
+      final live =
+          await (_db.select(_db.activeSession)..where(
+                (t) =>
+                    t.singletonId.equals(1) &
+                    t.sessionId.equals(sessionId) &
+                    t.status.isIn(const ['running', 'paused']),
+              ))
+              .getSingleOrNull();
+      if (live == null) return false;
+      final existing = await (_db.select(
+        _db.sessionEffects,
+      )..where((t) => t.sessionId.equals(sessionId))).getSingleOrNull();
+      final storedSeq = _seqOf(existing?.playbackSnapshotJson);
+      if (storedSeq != null && storedSeq > seq) return false;
+      if (existing == null) {
+        await _db
+            .into(_db.sessionEffects)
+            .insert(
+              SessionEffectsCompanion.insert(
+                sessionId: Value(sessionId),
+                playbackSnapshotJson: Value(json),
+                updatedAtMs: nowMs,
+              ),
+            );
+      } else {
+        // Only the snapshot columns: DND/reminder obligations untouched.
+        await (_db.update(
+          _db.sessionEffects,
+        )..where((t) => t.sessionId.equals(sessionId))).write(
+          SessionEffectsCompanion(
+            playbackSnapshotJson: Value(json),
+            updatedAtMs: Value(nowMs),
+          ),
+        );
+      }
+      return true;
+    });
+  });
+
+  @override
+  Future<void> clearPlaybackSnapshot(String sessionId, {required int nowMs}) =>
+      _guard(() async {
+        await (_db.update(
+          _db.sessionEffects,
+        )..where((t) => t.sessionId.equals(sessionId))).write(
+          SessionEffectsCompanion(
+            playbackSnapshotJson: const Value(null),
+            updatedAtMs: Value(nowMs),
+          ),
+        );
+      });
+
+  /// `seq` of a stored snapshot, or `null` when absent/unreadable (an
+  /// unreadable one may be replaced by a valid write).
+  static int? _seqOf(String? json) {
+    if (json == null) return null;
+    try {
+      final raw = jsonDecode(json);
+      final seq = raw is Map<String, Object?> ? raw['seq'] : null;
+      return seq is int ? seq : null;
+    } on FormatException {
+      return null;
+    }
+  }
 
   static void _checkValid(SessionSnapshot s) {
     final problems = s.validate();

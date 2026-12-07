@@ -72,6 +72,7 @@ void main() {
           audioFocusProvider.overrideWithValue(focus),
           systemMediaProvider.overrideWithValue(system),
           playbackRandomProvider.overrideWithValue(Random(3)),
+          cuePlayerProvider.overrideWithValue(FakeCuePlayer()),
           appRouterProvider.overrideWith((ref) {
             final router = buildRouter(initialLocation: initial);
             ref.onDispose(router.dispose);
@@ -177,12 +178,31 @@ void main() {
     await pumpApp(tester, initial: '/settings');
     expect(find.text('Music volume'), findsOneWidget);
     expect(find.text('80%'), findsOneWidget);
-    await tester.drag(find.byType(Slider), const Offset(-500, 0));
+    await tester.drag(find.byType(Slider).first, const Offset(-500, 0));
     await tester.pumpAndSettle();
     final c = containerOf(tester);
     expect(c.read(musicPlayerProvider).gain, 0);
     expect(c.read(settingsControllerProvider).value!.musicGain, 0);
     expect(find.text('0%'), findsOneWidget);
+  });
+
+  testWidgets('Settings countdown cue: toggle and separate cue volume save '
+      'to settings, music gain untouched (Phase 7)', (tester) async {
+    await pumpApp(tester, initial: '/settings');
+    final c = containerOf(tester);
+    expect(find.text('Cue volume'), findsOneWidget);
+    await tester.drag(find.byType(Slider).last, const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(c.read(settingsControllerProvider).value!.cueGain, 0);
+    expect(c.read(settingsControllerProvider).value!.musicGain, 0.8);
+    await tester.tap(find.text('Countdown cue'));
+    await tester.pumpAndSettle();
+    expect(c.read(settingsControllerProvider).value!.cueEnabled, isFalse);
+    expect(
+      find.text('Turn on the countdown cue to adjust its volume.'),
+      findsOneWidget,
+    );
+    expect(tester.widget<Slider>(find.byType(Slider).last).onChanged, isNull);
   });
 
   testWidgets('session start excludes standalone music; end never restores', (

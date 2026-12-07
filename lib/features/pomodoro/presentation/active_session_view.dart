@@ -17,10 +17,14 @@ import 'widgets/session_progress.dart';
 /// rebuilds the clock, the bar and the cycle markers, never the controls or
 /// the whole screen. No animation runs per tick.
 class ActiveSessionView extends StatelessWidget {
-  const ActiveSessionView({super.key, required this.onStop});
+  const ActiveSessionView({super.key, required this.onStop, this.musicStatus});
 
   /// Opens the Stop confirmation (owned by the session screen).
   final VoidCallback onStop;
+
+  /// Session music line, injected by the app layer (Phase 7 audio
+  /// coordinator); this feature never reads the player directly.
+  final Widget? musicStatus;
 
   @override
   Widget build(BuildContext context) => ActiveSessionLayout(
@@ -29,6 +33,7 @@ class ActiveSessionView extends StatelessWidget {
     progress: const _ProgressSlot(),
     info: const _InfoSlot(),
     controls: _ControlsSlot(onStop: onStop),
+    musicStatus: musicStatus,
   );
 }
 

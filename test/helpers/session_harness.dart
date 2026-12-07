@@ -151,6 +151,10 @@ class SessionHarness {
     FakeSessionClock? clock,
     Future<void> Function() settle = flushAsync,
     List<Override> extra = const [],
+
+    /// `false` keeps the production [CueRelay] so an AudioCoordinator in
+    /// [extra] receives the committed cue events (Phase 7 tests).
+    bool recordCues = true,
   }) : clock = clock ?? FakeSessionClock() {
     scheduler = FakeScheduler(this.clock, settle: settle);
     repo = ControlledRepository(DriftSessionRepository(db));
@@ -163,7 +167,7 @@ class SessionHarness {
         sessionClockProvider.overrideWithValue(this.clock),
         tickSchedulerProvider.overrideWithValue(scheduler),
         sessionRepositoryProvider.overrideWithValue(repo),
-        cueSinkProvider.overrideWithValue(cues),
+        if (recordCues) cueSinkProvider.overrideWithValue(cues),
         sessionIdGeneratorProvider.overrideWithValue(() => 'session-${++_ids}'),
         ...extra,
       ],
@@ -223,7 +227,7 @@ Future<void> insertRawSession(
   String sessionId = 'legacy-1',
   String status = 'cancelled',
   String configJson = '{}',
-  int configVersion = 1,
+  int configVersion = SessionConfig.currentVersion,
   int phaseOrdinal = 0,
   int? deadlineUtcMs,
   int? pausedRemainingMs,

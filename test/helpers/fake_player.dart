@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:focusflow/core/audio/cue_player.dart';
 import 'package:focusflow/features/music/domain/playback_state.dart';
 
 /// Scriptable [MusicEngine]: loads and `play()` futures are controlled by
@@ -23,6 +24,15 @@ class FakeMusicEngine implements MusicEngine {
 
   /// `stop()` never completes when true (stuck decoder).
   bool stopHangs = false;
+
+  /// `pause()` never completes and audio keeps playing (Phase 7 A01).
+  bool pauseHangs = false;
+
+  /// `setVolume()` never completes (the mute fallback fails too).
+  bool volumeHangs = false;
+
+  /// Best evidence of audible music: playing and not muted.
+  bool get audible => playing && volume > 0;
 
   bool playing = false;
   double volume = 1;
@@ -98,6 +108,7 @@ class FakeMusicEngine implements MusicEngine {
   @override
   Future<void> pause() async {
     calls.add('pause');
+    if (pauseHangs) return Completer<void>().future;
     playing = false;
     _settlePlay();
     emitState(EngineProcessing.ready, isPlaying: false);
@@ -121,6 +132,7 @@ class FakeMusicEngine implements MusicEngine {
 
   @override
   Future<void> setVolume(double gain) async {
+    if (volumeHangs) return Completer<void>().future;
     volume = gain;
   }
 
@@ -135,9 +147,18 @@ class FakeMusicEngine implements MusicEngine {
 class FakeAudioFocus implements AudioFocusPort {
   final _events = StreamController<FocusEvent>.broadcast(sync: true);
   bool grant = true;
+
+  /// Grant result for cue leases (defaults to [grant]).
+  bool? grantCue;
   int activations = 0;
   int releases = 0;
   int configures = 0;
+  int cueActivations = 0;
+  int cueReleases = 0;
+  final held = <FocusLease>{};
+
+  /// Session active (some lease held), like the real adapter.
+  bool get active => held.isNotEmpty;
 
   void emit(FocusEvent e) => _events.add(e);
 
@@ -148,13 +169,27 @@ class FakeAudioFocus implements AudioFocusPort {
   Future<void> configure() async => configures++;
 
   @override
-  Future<bool> activate() async {
+  Future<bool> activate({FocusLease lease = FocusLease.music}) async {
+    if (lease == FocusLease.cue) {
+      cueActivations++;
+      final ok = held.contains(FocusLease.music) || (grantCue ?? grant);
+      if (ok) held.add(lease);
+      return ok;
+    }
     activations++;
+    if (grant) held.add(lease);
     return grant;
   }
 
   @override
-  Future<void> release() async => releases++;
+  Future<void> release({FocusLease lease = FocusLease.music}) async {
+    if (lease == FocusLease.cue) {
+      cueReleases++;
+    } else {
+      releases++;
+    }
+    held.remove(lease);
+  }
 }
 
 class FakeSystemMedia implements SystemMediaPort {
@@ -177,4 +212,87 @@ class FakeSystemMedia implements SystemMediaPort {
 
   @override
   Future<void> publish(SystemMediaState state) async => published.add(state);
+}
+
+/// Scriptable [CuePlayer]: records every start with the gain and the
+/// monotonic time supplied by [now], so tests can count cues, check gains
+/// and prove no cue overlaps music.
+class FakeCuePlayer implements CuePlayer {
+  FakeCuePlayer({this.now});
+
+  /// Optional clock read when a cue starts (for latency/overlap checks).
+  int Function()? now;
+
+  final calls = <String>[];
+  final plays = <({double gain, int? atMs})>[];
+  bool preloadOk = true;
+  int preloads = 0;
+  int silences = 0;
+  int releases = 0;
+  bool playing = false;
+
+  /// When set, `play` waits for it (slow native dispatch).
+  Completer<void>? playGate;
+
+  /// When set, `silence` never completes (stuck cue).
+  bool silenceHangs = false;
+
+  /// Optional probe evaluated at the instant a cue starts (e.g. "is music
+  /// audible now?"); results are collected in [overlaps].
+  bool Function()? musicAudibleProbe;
+  final overlaps = <bool>[];
+
+  bool _ready = false;
+
+  @override
+  Duration get cueDuration => const Duration(milliseconds: 120);
+
+  @override
+  Future<bool> preload() async {
+    preloads++;
+    calls.add('preload');
+    _ready = preloadOk;
+    return preloadOk;
+  }
+
+  @override
+  Future<bool> play(double gain) async {
+    final gate = playGate;
+    if (gate != null) {
+      playGate = null;
+      await gate.future;
+    }
+    if (!_ready) return false;
+    calls.add('play');
+    playing = true;
+    plays.add((gain: gain, atMs: now?.call()));
+    final probe = musicAudibleProbe;
+    if (probe != null) overlaps.add(probe());
+    return true;
+  }
+
+  /// Simulates the end of the 120 ms asset.
+  void finish() => playing = false;
+
+  @override
+  Future<bool> silence() {
+    silences++;
+    calls.add('silence');
+    if (silenceHangs) return Completer<bool>().future;
+    playing = false;
+    return Future.value(true);
+  }
+
+  @override
+  Future<void> release() async {
+    releases++;
+    calls.add('release');
+    playing = false;
+    _ready = false;
+  }
+
+  @override
+  Future<void> dispose() async {}
+
+  int get playCount => plays.length;
 }

@@ -11,6 +11,7 @@ import '../../features/pomodoro/presentation/session_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/themes/presentation/theme_selection_screen.dart';
 import '../../shared/widgets/placeholder_view.dart';
+import '../audio/session_music_line.dart';
 import '../dev/component_gallery_screen.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
@@ -113,7 +114,10 @@ GoRouter buildRouter({
       ],
     ),
     // Outside the shell: no bottom navigation (PRD §4).
-    GoRoute(path: AppRoutes.session, builder: (_, _) => const SessionScreen()),
+    GoRoute(
+      path: AppRoutes.session,
+      builder: (_, _) => const SessionScreen(musicStatus: SessionMusicLine()),
+    ),
     if (includeDevRoutes)
       GoRoute(
         path: AppRoutes.devGallery,

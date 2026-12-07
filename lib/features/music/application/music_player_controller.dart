@@ -66,7 +66,32 @@ class MusicPlayerController extends Notifier<PlayerState> {
   int _gainVersion = 0;
   double _persistedGain = 0.8;
 
-  AppLogger get _log => ref.read(appLoggerProvider);
+  // ------------------------------------------- Pomodoro ownership (Ph. 7)
+  // The AudioCoordinator (lib/app/audio) is the policy authority; this
+  // class stays the single owner of the engine and enforces its gate.
+
+  /// Focus music may play. Closed by default and on every silence request;
+  /// opened only by [focusPlay]. Checked again right before every native
+  /// play dispatch, auto-advance and ghost-playback event.
+  bool _focusGateOpen = false;
+
+  /// App-local transient mute (silence-barrier fallback). Runtime only:
+  /// never written to settings.music_gain.
+  bool _muted = false;
+
+  /// Where the current focus entry resumes after a destructive stop or a
+  /// cold recovery (queue revision + entry identity guard it).
+  ({int revision, int entryId, Duration at})? _resumePoint;
+
+  /// Receives OS media commands while a session reserves the engine.
+  SystemCommandHandler? _sessionCommands;
+
+  /// System media actions the session currently permits (published only).
+  bool _sessionAllowsPlay = false;
+  bool _sessionAllowsNavigation = false;
+
+  // Cached in build: late engine acks may log after the provider is gone.
+  late AppLogger _log;
   TrackRepository get _tracks => ref.read(trackRepositoryProvider);
   SourceResolver get _resolver => ref.read(sourceResolverProvider);
   SystemMediaPort get _system => ref.read(systemMediaProvider);
@@ -93,6 +118,7 @@ class MusicPlayerController extends Notifier<PlayerState> {
 
   @override
   PlayerState build() {
+    _log = ref.read(appLoggerProvider);
     ref.onDispose(() {
       _generation++;
       _engineSub?.cancel();
@@ -110,7 +136,10 @@ class MusicPlayerController extends Notifier<PlayerState> {
       _persistedGain = gain;
       if (gain != state.gain) {
         state = state.copyWith(gain: gain);
-        _engineInstance?.setVolume(gain).catchError(_logVolumeError);
+        // A transient safety mute is never lifted by a settings change.
+        if (!_muted) {
+          _engineInstance?.setVolume(gain).catchError(_logVolumeError);
+        }
       }
     });
     final initial = ref.read(settingsControllerProvider).value?.musicGain;
@@ -269,10 +298,14 @@ class MusicPlayerController extends Notifier<PlayerState> {
 
   /// Invalidates pending work, stops the engine, releases focus and the
   /// media session, clears the queue (MVP). Another explicit Play works.
-  Future<void> stop() async {
-    _generation++;
+  /// Returns whether the stop was confirmed (else the engine was muted).
+  Future<bool> stop() async {
+    final gen = ++_generation;
+    _focusGateOpen = false;
+    _resumePoint = null;
     final hadEngine = _engineInstance != null;
-    final stopped = !hadEngine || await _stopEngineConfirmed();
+    // Clear the queue first so nothing (UI, OS) can act on it while the
+    // native stop is in flight.
     _loaded = null;
     _pendingSeek = null;
     _resetBudget();
@@ -282,16 +315,28 @@ class MusicPlayerController extends Notifier<PlayerState> {
         shuffle: state.shuffle,
         repeat: state.repeat,
         blockedBySession: state.blockedBySession,
-        issue: stopped ? null : _stopUnconfirmedIssue,
+        issue: state.issue?.kind == PlaybackIssueKind.stopUnconfirmed
+            ? state.issue
+            : null,
       ),
     );
-    await _releaseFocus();
+    final stopped = !hadEngine || await _stopEngineConfirmed();
+    if (!ref.mounted) return stopped;
+    _emit(state.copyWith(issue: () => stopped ? null : _stopUnconfirmedIssue));
+    // A newer command may already own focus again (e.g. the next session
+    // started while this stop was in flight): never abandon its focus.
+    if (gen == _generation) await _releaseFocus();
+    return stopped;
   }
 
   PlayCommandResult next() {
     if (state.blockedBySession) return _reject();
+    return _next();
+  }
+
+  PlayCommandResult _next() {
     final queue = state.queue;
-    if (queue == null || !state.controlsEnabled) {
+    if (queue == null || !_controlsUsable) {
       return PlayCommandResult.ignored;
     }
     final step = queue.next(automatic: false);
@@ -301,8 +346,12 @@ class MusicPlayerController extends Notifier<PlayerState> {
 
   PlayCommandResult previous() {
     if (state.blockedBySession) return _reject();
+    return _previous();
+  }
+
+  PlayCommandResult _previous() {
     final queue = state.queue;
-    if (queue == null || !state.controlsEnabled) {
+    if (queue == null || !_controlsUsable) {
       return PlayCommandResult.ignored;
     }
     final prev = queue.previousPosition();
@@ -332,6 +381,10 @@ class MusicPlayerController extends Notifier<PlayerState> {
   /// playback from paused/completed. Latest seek wins.
   PlayCommandResult seek(Duration target) {
     if (state.blockedBySession) return _reject();
+    return _seek(target);
+  }
+
+  PlayCommandResult _seek(Duration target) {
     if (!state.canSeek || !_isCurrentLoaded) return PlayCommandResult.ignored;
     final clamped = PlaybackRules.clampSeek(target, state.duration);
     if (clamped == null) return PlayCommandResult.ignored;
@@ -340,6 +393,8 @@ class MusicPlayerController extends Notifier<PlayerState> {
   }
 
   void setShuffle(bool on) {
+    // The focus queue order is fixed by the session snapshot.
+    if (state.owner == PlaybackOwner.pomodoro) return;
     final queue = state.queue;
     _emit(
       state.copyWith(
@@ -350,6 +405,7 @@ class MusicPlayerController extends Notifier<PlayerState> {
   }
 
   void setRepeat(PlaybackRepeat mode) {
+    if (state.owner == PlaybackOwner.pomodoro) return; // focus = repeat-all
     final queue = state.queue;
     _emit(
       state.copyWith(
@@ -366,6 +422,7 @@ class MusicPlayerController extends Notifier<PlayerState> {
     final gain = PlaybackRules.validGain(value);
     if (gain == null) return;
     _emit(state.copyWith(gain: gain));
+    if (_muted) return; // applied when the transient mute is lifted
     _engineInstance?.setVolume(gain).catchError(_logVolumeError);
   }
 
@@ -404,34 +461,264 @@ class MusicPlayerController extends Notifier<PlayerState> {
     _emit(state.copyWith(issue: () => null));
   }
 
-  // ------------------------------------------- temporary session guard
+  // ------------------------------------- Pomodoro session (Phase 7)
+  // Called only by the app-level AudioCoordinator
+  // (docs/AUDIO_INTEGRATION.md §4–§8). Standalone commands stay rejected
+  // while a session reserves the engine; the focus commands below bypass
+  // that rejection but obey the focus gate.
 
-  /// Phase 6 safety gate (docs/MUSIC_PLAYER.md §8): while a Pomodoro
-  /// session is starting, active or awaiting recovery consent, standalone
-  /// music is stopped and playback-initiating commands are rejected. It
-  /// never restores playback afterwards. Phase 7 replaces this.
-  Future<void> setSessionExclusion(bool excluded) async {
-    if (excluded == state.blockedBySession) return;
-    if (!excluded) {
-      final unresolved = state.issue?.kind == PlaybackIssueKind.stopUnconfirmed;
-      _emit(state.copyWith(blockedBySession: false));
-      if (unresolved) {
-        final ok = await _stopEngineConfirmed();
-        if (ok) {
-          await _safeEngine((e) => e.setVolume(state.gain));
-          _emit(state.copyWith(issue: () => null));
-        }
-      }
-      return;
+  /// Receives OS media commands (notification, lock screen, headset) while
+  /// a session reserves the engine, so they go through the same policy as
+  /// the active-screen buttons.
+  // ignore: use_setters_to_change_properties
+  void setSessionCommandHandler(SystemCommandHandler? handler) =>
+      _sessionCommands = handler;
+
+  /// Reserves the engine for a starting/recovering/active session: blocks
+  /// standalone commands immediately, invalidates all pending standalone
+  /// work, then stops it with a bounded wait. Returns whether silence is
+  /// confirmed (otherwise the engine was muted and `stopUnconfirmed` is
+  /// set). Never restores standalone playback later.
+  Future<bool> reserveForSession() async {
+    if (state.blockedBySession) {
+      return state.issue?.kind != PlaybackIssueKind.stopUnconfirmed;
     }
     _generation++;
-    final hadAudio = state.hasQueue;
+    _focusGateOpen = false;
+    _sessionAllowsPlay = false;
+    _sessionAllowsNavigation = false;
     _emit(state.copyWith(blockedBySession: true));
-    if (_engineInstance == null) {
-      if (hadAudio) await stop();
+    if (_engineInstance == null && !state.hasQueue) return true;
+    return stop();
+  }
+
+  /// Ends the session's ownership: closes the gate, stops (bounded),
+  /// clears the focus queue and lifts the standalone block. Nothing is
+  /// restored; a fresh explicit standalone action is required. Returns
+  /// whether silence was confirmed.
+  Future<bool> releaseSession() async {
+    _focusGateOpen = false;
+    _sessionAllowsPlay = false;
+    _sessionAllowsNavigation = false;
+    var ok = await stop();
+    if (!ok) ok = await _stopEngineConfirmed(); // one bounded retry
+    if (!ref.mounted) return ok;
+    if (ok && _engineInstance != null) {
+      _muted = false;
+      await _safeEngine((e) => e.setVolume(state.gain));
+    } else if (ok) {
+      _muted = false;
+    }
+    _emit(
+      state.copyWith(
+        blockedBySession: false,
+        issue: ok ? () => null : () => _stopUnconfirmedIssue,
+      ),
+    );
+    return ok;
+  }
+
+  /// Installs the session's immutable focus queue ([order] = effective
+  /// order from the session config). Loads and plays nothing: music starts
+  /// only through [focusPlay]. [resumeAt] restores a recovered checkpoint
+  /// for the entry at [startIndex].
+  void loadFocusQueue(
+    List<String> order, {
+    int startIndex = 0,
+    Duration resumeAt = Duration.zero,
+    String? label,
+  }) {
+    _generation++;
+    _focusGateOpen = false;
+    _loaded = null;
+    _pendingSeek = null;
+    _resetBudget();
+    final queue = PlaybackQueue.fromTrackIds(
+      order,
+      revision: ++_revision,
+      startIndex: startIndex,
+      shuffle: false,
+      repeat: PlaybackRepeat.all,
+      random: _random,
+    );
+    _resumePoint = queue == null || resumeAt <= Duration.zero
+        ? null
+        : (
+            revision: queue.revision,
+            entryId: queue.current.entryId,
+            at: resumeAt,
+          );
+    _emit(
+      state.copyWith(
+        owner: PlaybackOwner.pomodoro,
+        queue: () => queue,
+        currentTrack: () => null,
+        duration: () => null,
+        processing: PlayerProcessing.idle,
+        observedPlaying: false,
+        intent: PlaybackIntent.pause,
+        // An unconfirmed handoff stop stays visible and keeps play blocked.
+        issue: () => state.issue?.kind == PlaybackIssueKind.stopUnconfirmed
+            ? state.issue
+            : null,
+        sourceLabel: () => label,
+      ),
+    );
+  }
+
+  /// Opens the focus gate and plays (or resumes) the current focus entry
+  /// from its preserved position. A previous failure is retried with a
+  /// fresh skip budget. Rejected while silence is unconfirmed.
+  PlayCommandResult focusPlay() {
+    if (state.owner != PlaybackOwner.pomodoro || !state.hasQueue) {
+      return PlayCommandResult.ignored;
+    }
+    if (state.issue?.kind == PlaybackIssueKind.stopUnconfirmed) {
+      return PlayCommandResult.blocked;
+    }
+    _focusGateOpen = true;
+    final retry =
+        state.processing == PlayerProcessing.error ||
+        state.issue?.kind == PlaybackIssueKind.allUnavailable ||
+        state.issue?.kind == PlaybackIssueKind.permissionOff;
+    if (!retry &&
+        !_muted &&
+        state.intent == PlaybackIntent.play &&
+        _isCurrentLoaded) {
+      return PlayCommandResult.accepted;
+    }
+    final gen = ++_generation;
+    if (retry) _resetBudget();
+    _emit(
+      state.copyWith(
+        intent: PlaybackIntent.play,
+        issue: () => _keepIssue(retry),
+      ),
+    );
+    if (!_isCurrentLoaded || retry) {
+      _startCurrent(autoplay: true);
+      return PlayCommandResult.accepted;
+    }
+    final completed = state.processing == PlayerProcessing.completed;
+    _onNative(() async {
+      if (gen != _generation || !_focusGateOpen) return;
+      if (_muted) {
+        // Lift the transient mute only now, with authorisation re-checked
+        // and the engine still paused.
+        await _engine.setVolume(state.gain);
+        if (gen != _generation || !_focusGateOpen) return;
+        _muted = false;
+      }
+      if (completed) {
+        await _engine.seek(Duration.zero);
+        _completionHandledToken = null;
+      }
+      await _dispatchPlay(gen);
+    });
+    return PlayCommandResult.accepted;
+  }
+
+  /// Closes the focus gate and pauses at once (urgent: bypasses the native
+  /// chain and invalidates pending loads, resumes and auto-advance). The
+  /// future completes when the engine acknowledged the pause; callers bound
+  /// it and fall back to [forceMute]. Position and queue are preserved.
+  Future<bool> focusSilence() async {
+    _focusGateOpen = false;
+    if (state.hasQueue && state.owner == PlaybackOwner.pomodoro) {
+      _generation++;
+      if (state.intent != PlaybackIntent.pause) {
+        _emit(state.copyWith(intent: PlaybackIntent.pause));
+      }
+    }
+    final engine = _engineInstance;
+    if (engine == null) return true; // no decoder exists: nothing audible
+    try {
+      await engine.pause().timeout(_t.stop);
+    } catch (e) {
+      _log.warning('player', 'pause not confirmed', e);
+      return false;
+    }
+    _capturePosition();
+    return true;
+  }
+
+  /// Silence-barrier fallback: app-local mute of the music engine (never
+  /// the persisted gain, never system volume). Lifted by [focusPlay] or
+  /// [releaseSession]. Returns whether the engine acknowledged it.
+  Future<bool> forceMute() async {
+    final engine = _engineInstance;
+    if (engine == null) return true;
+    _muted = true;
+    try {
+      await engine.setVolume(0).timeout(_t.stop);
+      return true;
+    } catch (e) {
+      _log.warning('player', 'mute not confirmed', e);
+      return false;
+    }
+  }
+
+  /// Seek / next / previous for the focus queue, already authorised by the
+  /// session policy. Keeps the current intent: a held or paused queue moves
+  /// without starting playback.
+  PlayCommandResult focusNavigate(
+    SystemMediaCommand command, {
+    Duration? position,
+  }) {
+    if (state.owner != PlaybackOwner.pomodoro) return PlayCommandResult.ignored;
+    _resumePoint = null;
+    return switch (command) {
+      SystemMediaCommand.next => _next(),
+      SystemMediaCommand.previous => _previous(),
+      SystemMediaCommand.seek when position != null => _seek(position),
+      _ => PlayCommandResult.ignored,
+    };
+  }
+
+  /// Which system media actions the session currently permits. Published
+  /// to the OS session; the handler still enforces the policy because
+  /// cached system controls can send commands anyway.
+  void setSessionControls({required bool play, required bool navigation}) {
+    if (play == _sessionAllowsPlay && navigation == _sessionAllowsNavigation) {
       return;
     }
-    await stop();
+    _sessionAllowsPlay = play;
+    _sessionAllowsNavigation = navigation;
+    unawaited(_publishSystem());
+  }
+
+  /// Focus checkpoint for persistence: entry index in the effective order,
+  /// its track and the best known position (engine position when loaded,
+  /// else the preserved resume point).
+  ({int entry, String trackId, Duration position})? get focusCheckpoint {
+    final queue = state.queue;
+    if (state.owner != PlaybackOwner.pomodoro || queue == null) return null;
+    final rp = _resumePoint;
+    final Duration at;
+    if (_isCurrentLoaded) {
+      at = position;
+    } else if (rp != null &&
+        rp.revision == queue.revision &&
+        rp.entryId == queue.current.entryId) {
+      at = rp.at;
+    } else {
+      at = Duration.zero;
+    }
+    return (
+      entry: queue.position,
+      trackId: queue.current.trackId,
+      position: at,
+    );
+  }
+
+  void _capturePosition() {
+    final queue = state.queue;
+    if (queue == null || !_isCurrentLoaded) return;
+    _resumePoint = (
+      revision: queue.revision,
+      entryId: queue.current.entryId,
+      at: position,
+    );
   }
 
   // ------------------------------------------------- system commands
@@ -440,6 +727,18 @@ class MusicPlayerController extends Notifier<PlayerState> {
     SystemMediaCommand command, {
     Duration? position,
   }) async {
+    if (state.blockedBySession || state.owner == PlaybackOwner.pomodoro) {
+      final handler = _sessionCommands;
+      if (handler != null) {
+        await handler(command, position: position);
+      } else if (command == SystemMediaCommand.pause ||
+          command == SystemMediaCommand.stop ||
+          command == SystemMediaCommand.dismissed) {
+        // Fail closed: silence is always allowed, nothing initiates sound.
+        await focusSilence();
+      }
+      return;
+    }
     switch (command) {
       case SystemMediaCommand.play:
         play();
@@ -462,6 +761,17 @@ class MusicPlayerController extends Notifier<PlayerState> {
   }
 
   // ---------------------------------------------------------- internals
+
+  /// Controls work unless a stop is unconfirmed (the session block is
+  /// checked by the public standalone commands, not here).
+  bool get _controlsUsable =>
+      state.issue?.kind != PlaybackIssueKind.stopUnconfirmed;
+
+  /// Whether a native play may be dispatched right now: the focus owner
+  /// needs an open gate; standalone needs no session reservation.
+  bool get _mayPlay => state.owner == PlaybackOwner.pomodoro
+      ? _focusGateOpen
+      : !state.blockedBySession;
 
   bool get _isCurrentLoaded {
     final queue = state.queue;
@@ -604,7 +914,9 @@ class MusicPlayerController extends Notifier<PlayerState> {
       if (gen != _generation) return;
       final engine = _engine;
       try {
-        await engine.setVolume(state.gain);
+        // A transient safety mute survives loads (the engine may not have
+        // confirmed its pause); only focusPlay/releaseSession lift it.
+        await engine.setVolume(_muted ? 0 : state.gain);
         final decoded = await engine
             .load(uri, loadToken: token)
             .timeout(_t.load);
@@ -612,6 +924,15 @@ class MusicPlayerController extends Notifier<PlayerState> {
         _loaded = (revision, entry.entryId);
         _completionHandledToken = null;
         final duration = PlaybackRules.normaliseDuration(decoded);
+        final rp = _resumePoint;
+        if (rp != null &&
+            rp.revision == revision &&
+            rp.entryId == entry.entryId) {
+          _resumePoint = null;
+          final at = PlaybackRules.clampSeek(rp.at, duration) ?? rp.at;
+          if (at > Duration.zero) await engine.seek(at);
+          if (gen != _generation) return;
+        }
         _emit(
           state.copyWith(
             duration: duration == null ? null : () => duration,
@@ -642,8 +963,9 @@ class MusicPlayerController extends Notifier<PlayerState> {
   /// Focus first (after the OS bridge is up so a foreground media service
   /// can exist), then dispatch play without awaiting its completion.
   Future<void> _dispatchPlay(int gen) async {
+    if (!_mayPlay) return;
     await _ensureSystem();
-    if (gen != _generation) return;
+    if (gen != _generation || !_mayPlay) return;
     await _publishSystem(startingPlayback: true);
     bool granted;
     try {
@@ -656,7 +978,7 @@ class MusicPlayerController extends Notifier<PlayerState> {
       _log.warning('player', 'audio focus request failed', e);
       granted = false;
     }
-    if (gen != _generation) return;
+    if (gen != _generation || !_mayPlay) return;
     if (!granted) {
       _emit(
         state.copyWith(
@@ -693,8 +1015,9 @@ class MusicPlayerController extends Notifier<PlayerState> {
           EngineProcessing.ready => PlayerProcessing.ready,
           EngineProcessing.completed => PlayerProcessing.completed,
         };
-        if (playing && state.intent != PlaybackIntent.play) {
-          // Ghost playback guard: the user does not want audio.
+        if (playing && (state.intent != PlaybackIntent.play || !_mayPlay)) {
+          // Ghost playback guard: the user (or the session gate) does not
+          // want audio.
           unawaited(_safeEngine((e) => e.pause()));
         }
         if (mapped == PlayerProcessing.ready && playing) {
@@ -724,6 +1047,24 @@ class MusicPlayerController extends Notifier<PlayerState> {
   void _onNaturalEnd() {
     final queue = state.queue;
     if (queue == null) return;
+    if (state.owner == PlaybackOwner.pomodoro && !_focusGateOpen) {
+      // Gate closed (warning, break, pause, hold): advance the focus
+      // position only. Nothing is loaded or started until focusPlay.
+      final step = queue.next(automatic: true);
+      _generation++;
+      _loaded = null;
+      _resumePoint = null;
+      _emit(
+        state.copyWith(
+          queue: step is StepTo
+              ? () => queue.withPosition(step.position)
+              : null,
+          processing: PlayerProcessing.idle,
+          observedPlaying: false,
+        ),
+      );
+      return;
+    }
     final step = queue.next(automatic: true);
     switch (step) {
       case StepTo(:final position) when position == queue.position:
@@ -859,6 +1200,12 @@ class MusicPlayerController extends Notifier<PlayerState> {
   }
 
   void _onFocusEvent(FocusEvent event) {
+    if (state.owner == PlaybackOwner.pomodoro) {
+      // The session policy (AudioCoordinator) records the hold and shows
+      // the status; the engine owner only silences at once.
+      if (event != FocusEvent.interruptionEnded) unawaited(focusSilence());
+      return;
+    }
     switch (event) {
       case FocusEvent.interruptionBegan:
       case FocusEvent.becomingNoisy:
@@ -972,6 +1319,7 @@ class MusicPlayerController extends Notifier<PlayerState> {
     final s = state;
     final track = s.currentTrack;
     final active = s.hasQueue && s.processing != PlayerProcessing.error;
+    final session = s.owner == PlaybackOwner.pomodoro;
     try {
       await _system.publish(
         SystemMediaState(
@@ -988,9 +1336,14 @@ class MusicPlayerController extends Notifier<PlayerState> {
               startingPlayback ||
               (s.observedPlaying && s.processing != PlayerProcessing.completed),
           position: position,
-          canSkipNext: s.canSkipNext,
-          canSkipPrevious: s.canSkipPrevious,
-          canSeek: s.canSeek,
+          canSkipNext: session
+              ? _sessionAllowsNavigation && (s.queue?.canSkipNext ?? false)
+              : s.canSkipNext,
+          canSkipPrevious: session
+              ? _sessionAllowsNavigation && s.hasQueue
+              : s.canSkipPrevious,
+          canSeek: session ? _sessionAllowsNavigation && s.canSeek : s.canSeek,
+          canPlay: !session || _sessionAllowsPlay,
           repeat: s.repeat,
           shuffle: s.shuffle,
           errorMessage: s.processing == PlayerProcessing.error

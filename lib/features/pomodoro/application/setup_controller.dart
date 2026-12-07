@@ -113,7 +113,12 @@ class SetupController extends Notifier<SetupDraft> {
             playlistId: music.playlistId,
             trackIds: music.trackIds,
             shuffle: s.focusShuffle,
+            // Stable shuffle order for the whole session (and recovery).
+            shuffleSeed: s.focusShuffle && music.trackIds.length > 1
+                ? ref.read(playbackRandomProvider).nextInt(1 << 31)
+                : null,
             cueEnabled: s.cueEnabled,
+            cueGain: s.cueGain,
             hapticEnabled: s.hapticEnabled,
             dndIntent: s.dndEnabled,
             keepAwakeIntent: s.keepAwake,

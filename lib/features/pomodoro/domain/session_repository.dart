@@ -68,3 +68,29 @@ abstract interface class SessionRepository {
   /// `null`) unless cleanup obligations reference it.
   Future<ClearOutcome> clear(String? sessionId);
 }
+
+/// Focus playback checkpoint persistence in
+/// `session_effects.playback_snapshot_json` (Database_local.md §2/§5,
+/// docs/AUDIO_INTEGRATION.md §9). The payload is opaque to this port
+/// (encoded by the audio layer); only its `seq` field is read to refuse a
+/// stale overwrite.
+abstract interface class PlaybackSnapshotRepository {
+  /// The stored JSON for [sessionId], or `null`.
+  Future<String?> readPlaybackSnapshot(String sessionId);
+
+  /// Upserts the snapshot only while [sessionId] is the stored session and
+  /// still live (running/paused): a late write can never resurrect a
+  /// terminal or replaced session. A stored snapshot with a higher `seq`
+  /// is kept. DND/reminder cleanup columns are never touched. Returns
+  /// whether it was written.
+  Future<bool> writePlaybackSnapshot(
+    String sessionId,
+    String json, {
+    required int seq,
+    required int nowMs,
+  });
+
+  /// Sets the snapshot to NULL (terminal cleanup). Keeps the row and its
+  /// cleanup obligations; the session clear removes an obligation-free row.
+  Future<void> clearPlaybackSnapshot(String sessionId, {required int nowMs});
+}

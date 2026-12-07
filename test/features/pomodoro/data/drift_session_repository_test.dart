@@ -241,4 +241,107 @@ void main() {
     await repo.clear('a');
     expect(await db.select(db.settings).getSingle(), before);
   });
+
+  group('Phase 7 playback snapshot (session_effects)', () {
+    String json(int seq) => '{"v":1,"seq":$seq}';
+
+    test('upserts only for the live stored session', () async {
+      expect(
+        await repo.writePlaybackSnapshot('a', json(1), seq: 1, nowMs: 5),
+        isFalse,
+        reason: 'no session row: FK owner missing',
+      );
+      await repo.insert(started('a'));
+      expect(
+        await repo.writePlaybackSnapshot('a', json(1), seq: 1, nowMs: 5),
+        isTrue,
+      );
+      expect(await repo.readPlaybackSnapshot('a'), json(1));
+      expect(
+        await repo.writePlaybackSnapshot('a', json(2), seq: 2, nowMs: 6),
+        isTrue,
+      );
+      expect(await repo.readPlaybackSnapshot('a'), json(2));
+      expect(
+        await repo.writePlaybackSnapshot('b', json(3), seq: 3, nowMs: 7),
+        isFalse,
+        reason: 'another session id',
+      );
+    });
+
+    test('an older seq never overwrites a newer checkpoint', () async {
+      await repo.insert(started('a'));
+      await repo.writePlaybackSnapshot('a', json(5), seq: 5, nowMs: 5);
+      expect(
+        await repo.writePlaybackSnapshot('a', json(4), seq: 4, nowMs: 6),
+        isFalse,
+      );
+      expect(await repo.readPlaybackSnapshot('a'), json(5));
+    });
+
+    test('terminal sessions are never resurrected by a late write', () async {
+      final s = started('a');
+      await repo.insert(s);
+      final cancelled = TimerEngine.cancel(
+        s,
+        const ClockSample(monotonicMs: 2000, wallMs: 1767225601000),
+      );
+      await repo.update(cancelled, expectedRevision: s.revision);
+      expect(
+        await repo.writePlaybackSnapshot('a', json(1), seq: 1, nowMs: 5),
+        isFalse,
+      );
+      expect(await repo.readPlaybackSnapshot('a'), isNull);
+    });
+
+    test('keeps DND/reminder obligations; clear sets only NULL', () async {
+      await repo.insert(started('a'));
+      await db
+          .into(db.sessionEffects)
+          .insert(
+            SessionEffectsCompanion.insert(
+              sessionId: const Value('a'),
+              dndRuleId: const Value('rule-1'),
+              reminderCleanupPending: const Value(1),
+              updatedAtMs: 1,
+            ),
+          );
+      await repo.writePlaybackSnapshot('a', json(1), seq: 1, nowMs: 5);
+      var row = await db.select(db.sessionEffects).getSingle();
+      expect(row.dndRuleId, 'rule-1');
+      expect(row.reminderCleanupPending, 1);
+      expect(row.playbackSnapshotJson, json(1));
+      await repo.clearPlaybackSnapshot('a', nowMs: 9);
+      row = await db.select(db.sessionEffects).getSingle();
+      expect(row.playbackSnapshotJson, isNull);
+      expect(row.dndRuleId, 'rule-1', reason: 'obligation preserved');
+      expect(await repo.clear('a'), ClearOutcome.cleanupPending);
+    });
+
+    test('an obligation-free snapshot row goes with the session', () async {
+      await repo.insert(started('a'));
+      await repo.writePlaybackSnapshot('a', json(1), seq: 1, nowMs: 5);
+      expect(await repo.clear('a'), ClearOutcome.cleared);
+      expect(await db.select(db.sessionEffects).get(), isEmpty);
+      // Clearing a missing snapshot row is harmless.
+      await repo.clearPlaybackSnapshot('a', nowMs: 10);
+    });
+
+    test('unreadable stored snapshot may be replaced', () async {
+      await repo.insert(started('a'));
+      await db
+          .into(db.sessionEffects)
+          .insert(
+            SessionEffectsCompanion.insert(
+              sessionId: const Value('a'),
+              playbackSnapshotJson: const Value('garbage'),
+              updatedAtMs: 1,
+            ),
+          );
+      expect(
+        await repo.writePlaybackSnapshot('a', json(1), seq: 1, nowMs: 5),
+        isTrue,
+      );
+    });
+  });
 }

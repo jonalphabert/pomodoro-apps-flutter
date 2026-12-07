@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/audio/cue_player.dart';
+import '../core/audio/just_audio_cue_player.dart';
 import '../core/clock/clock.dart';
 import '../core/clock/platform_session_clock.dart';
 import '../core/database/app_database.dart';
@@ -60,10 +62,28 @@ final sessionRepositoryProvider = Provider<SessionRepository>(
   (ref) => DriftSessionRepository(ref.watch(appDatabaseProvider)),
 );
 
-/// Phase 4: cue events are logged only (no audio until Phase 7).
-final cueSinkProvider = Provider<CueSink>(
-  (ref) => LoggingCueSink(ref.watch(appLoggerProvider)),
+/// Focus playback checkpoints (`session_effects.playback_snapshot_json`).
+final playbackSnapshotRepositoryProvider = Provider<PlaybackSnapshotRepository>(
+  (ref) => DriftSessionRepository(ref.watch(appDatabaseProvider)),
 );
+
+/// Committed cue events from the session coordinator. Phase 7: a relay the
+/// app-scoped AudioCoordinator attaches to (lib/app/audio), so the session
+/// coordinator never depends on the audio layer. Unattached events are
+/// logged and dropped (visual warning only).
+final cueSinkProvider = Provider<CueSink>(
+  (ref) => CueRelay(LoggingCueSink(ref.watch(appLoggerProvider))),
+);
+
+// ---------------------------------------------------------------- Phase 7
+
+/// The one short countdown cue player (preloaded bundled asset). Created
+/// lazily by the AudioCoordinator on the first session, never at startup.
+final cuePlayerProvider = Provider<CuePlayer>((ref) {
+  final player = JustAudioCuePlayer();
+  ref.onDispose(player.dispose);
+  return player;
+});
 
 final sessionIdGeneratorProvider = Provider<String Function()>(
   (ref) => newUuidV4,

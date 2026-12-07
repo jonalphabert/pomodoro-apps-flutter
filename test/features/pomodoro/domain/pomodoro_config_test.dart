@@ -134,22 +134,52 @@ void main() {
       dndIntent: true,
     );
 
-    test('round trips and is versioned', () {
+    test('round trips and is versioned (v2)', () {
       final json = config.encode();
-      expect(json, contains('"v":1'));
+      expect(json, contains('"v":2'));
       expect(json, contains('"playlistId":null'));
       expect(json, contains('"trackIds":[]'));
-      expect(SessionConfig.decode(json, columnVersion: 1), config);
+      expect(json, contains('"cueGain":1'));
+      expect(json, contains('"shuffleSeed":null'));
+      expect(SessionConfig.decode(json, columnVersion: 2), config);
       expect(config.totalMs, 3 * (2400 + 480) * 1000);
       expect(config.phaseDurationMs(0), 2400000);
       expect(config.phaseDurationMs(5), 480000);
+      const tuned = SessionConfig(
+        preset: SessionPreset.classic,
+        focusSeconds: 1500,
+        breakSeconds: 300,
+        cycles: 4,
+        trackIds: ['a', 'b'],
+        shuffle: true,
+        shuffleSeed: 123456,
+        cueGain: 0.35,
+      );
+      final back = SessionConfig.decode(tuned.encode(), columnVersion: 2);
+      expect(back, tuned);
+      expect(back.cueGain, 0.35);
+      expect(back.shuffleSeed, 123456);
+    });
+
+    test('v1 rows from Phases 4-6 are still read (cue gain 1, no seed)', () {
+      final v1 = config
+          .encode()
+          .replaceFirst('"v":2', '"v":1')
+          .replaceFirst(',"cueGain":1.0', '')
+          .replaceFirst(',"cueGain":1', '')
+          .replaceFirst(',"shuffleSeed":null', '');
+      expect(v1, isNot(contains('cueGain')));
+      final decoded = SessionConfig.decode(v1, columnVersion: 1);
+      expect(decoded.cueGain, 1);
+      expect(decoded.shuffleSeed, isNull);
+      expect(decoded.focusSeconds, 2400);
     });
 
     test('strict decoding rejects bad data instead of guessing', () {
       final cases = <String>[
         'not json',
         '[]',
-        config.encode().replaceFirst('"v":1', '"v":2'),
+        config.encode().replaceFirst('"v":2', '"v":1'),
         config.encode().replaceFirst('"cycles":3', '"cycles":"3"'),
         config.encode().replaceFirst('"cycles":3', '"cycles":21'),
         config.encode().replaceFirst(
@@ -159,16 +189,26 @@ void main() {
         config.encode().replaceFirst('"preset":"custom"', '"preset":"turbo"'),
         config.encode().replaceFirst(',"shuffle":false', ''),
         config.encode().replaceFirst('"trackIds":[]', '"trackIds":[1]'),
+        config.encode().replaceFirst(RegExp(r',"cueGain":[0-9.]+'), ''),
+        config.encode().replaceFirst(
+          RegExp(r'"cueGain":[0-9.]+'),
+          '"cueGain":1.5',
+        ),
+        config.encode().replaceFirst('"shuffleSeed":null', '"shuffleSeed":"x"'),
       ];
       for (final c in cases) {
         expect(
-          () => SessionConfig.decode(c, columnVersion: 1),
+          () => SessionConfig.decode(c, columnVersion: 2),
           throwsFormatException,
           reason: c,
         );
       }
       expect(
-        () => SessionConfig.decode(config.encode(), columnVersion: 2),
+        () => SessionConfig.decode(config.encode(), columnVersion: 1),
+        throwsFormatException,
+      );
+      expect(
+        () => SessionConfig.decode(config.encode(), columnVersion: 3),
         throwsFormatException,
       );
     });

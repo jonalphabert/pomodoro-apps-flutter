@@ -19,13 +19,20 @@ class SessionConfig {
     this.trackIds = const [],
     this.shuffle = false,
     this.cueEnabled = true,
+    this.cueGain = 1,
+    this.shuffleSeed,
     this.hapticEnabled = false,
     this.dndIntent = false,
     this.keepAwakeIntent = true,
   });
 
   /// Stored in `active_session.config_version` and inside the JSON.
-  static const currentVersion = 1;
+  ///
+  /// v2 (Phase 7) adds `cueGain` and `shuffleSeed`. v1 rows written by
+  /// Phases 4–6 are still read (cue gain 1, seed null) so an upgrade never
+  /// invalidates a running session; new rows are always written as v2.
+  static const currentVersion = 2;
+  static const supportedVersions = {1, 2};
 
   final SessionPreset preset;
   final int focusSeconds;
@@ -35,6 +42,14 @@ class SessionConfig {
   final List<String> trackIds;
   final bool shuffle;
   final bool cueEnabled;
+
+  /// Cue gain 0..1 captured at Start (`settings.cue_gain`). Independent of
+  /// music gain; never a system volume.
+  final double cueGain;
+
+  /// Seed of the stable focus shuffle order (`focusPlaybackOrder`); null
+  /// when shuffle is off (and for v1 rows).
+  final int? shuffleSeed;
   final bool hapticEnabled;
   final bool dndIntent;
   final bool keepAwakeIntent;
@@ -60,6 +75,7 @@ class SessionConfig {
       'breakSeconds out of range',
     if (cycles < PomodoroRules.cyclesMin || cycles > PomodoroRules.cyclesMax)
       'cycles out of range',
+    if (!cueGain.isFinite || cueGain < 0 || cueGain > 1) 'cueGain out of range',
   ];
 
   Map<String, Object?> toJson() => {
@@ -72,6 +88,8 @@ class SessionConfig {
     'trackIds': trackIds,
     'shuffle': shuffle,
     'cueEnabled': cueEnabled,
+    'cueGain': cueGain,
+    'shuffleSeed': shuffleSeed,
     'hapticEnabled': hapticEnabled,
     'dndIntent': dndIntent,
     'keepAwakeIntent': keepAwakeIntent,
@@ -82,7 +100,7 @@ class SessionConfig {
   /// Strict decoder: unknown version, missing or mistyped fields and
   /// out-of-range values throw [FormatException]; nothing is guessed.
   static SessionConfig decode(String json, {required int columnVersion}) {
-    if (columnVersion != currentVersion) {
+    if (!supportedVersions.contains(columnVersion)) {
       throw FormatException('unsupported config_version $columnVersion');
     }
     final Object? raw;
@@ -103,7 +121,7 @@ class SessionConfig {
       return v;
     }
 
-    if (field<int>('v') != currentVersion) {
+    if (field<int>('v') != columnVersion) {
       throw const FormatException('config_json version mismatch');
     }
     final presetName = field<String>('preset');
@@ -124,6 +142,8 @@ class SessionConfig {
       trackIds: List.unmodifiable(tracks.cast<String>()),
       shuffle: field<bool>('shuffle'),
       cueEnabled: field<bool>('cueEnabled'),
+      cueGain: columnVersion >= 2 ? field<num>('cueGain').toDouble() : 1,
+      shuffleSeed: columnVersion >= 2 ? field<int?>('shuffleSeed') : null,
       hapticEnabled: field<bool>('hapticEnabled'),
       dndIntent: field<bool>('dndIntent'),
       keepAwakeIntent: field<bool>('keepAwakeIntent'),

@@ -5,8 +5,8 @@ library;
 import 'playback_queue.dart';
 import 'track.dart';
 
-/// Logical playback owner (Architecture §4). Phase 6 only uses `none` and
-/// `standalone`; `pomodoro` is reserved for Phase 7 arbitration.
+/// Logical playback owner (Architecture §4): `standalone` for explicit
+/// player use, `pomodoro` for a session focus queue (Phase 7).
 enum PlaybackOwner { none, standalone, pomodoro }
 
 /// Mapped engine processing state. `playing` is a separate flag: a play
@@ -109,7 +109,8 @@ class PlayerState {
   final double gain;
   final PlaybackIssue? issue;
 
-  /// Temporary Phase 6 exclusion: a Pomodoro session is active.
+  /// A Pomodoro session reserves the engine (starting, active, recovery):
+  /// standalone commands are rejected (docs/AUDIO_INTEGRATION.md §5).
   final bool blockedBySession;
 
   /// Where the queue came from ("Songs", playlist name); display only.
@@ -272,6 +273,11 @@ enum FocusEvent {
   becomingNoisy,
 }
 
+/// Who holds audio focus through the shared session (Phase 7). Music
+/// requests full focus; a countdown cue outside music requests transient
+/// (may-duck) focus for the warning window only.
+enum FocusLease { music, cue }
+
 /// Centralised audio session (one owner of focus requests).
 abstract interface class AudioFocusPort {
   Stream<FocusEvent> get events;
@@ -279,11 +285,14 @@ abstract interface class AudioFocusPort {
   /// Configures the session (music) once; idempotent.
   Future<void> configure();
 
-  /// Requests focus before playback. `false` = denied (do not play).
-  Future<bool> activate();
+  /// Requests focus before playback for [lease]. `false` = denied (do not
+  /// play). A cue lease is satisfied by an already held music lease.
+  Future<bool> activate({FocusLease lease = FocusLease.music});
 
-  /// Abandons focus (stop, terminal failure). Idempotent.
-  Future<void> release();
+  /// Gives up [lease]. The session is deactivated only when no lease is
+  /// left, so a cue never drops focus that music still needs (and vice
+  /// versa). Idempotent.
+  Future<void> release({FocusLease lease = FocusLease.music});
 }
 
 /// Commands arriving from the OS (notification, lock screen, headset).
@@ -313,6 +322,7 @@ class SystemMediaState {
     this.canSkipNext = false,
     this.canSkipPrevious = false,
     this.canSeek = false,
+    this.canPlay = true,
     this.repeat = PlaybackRepeat.off,
     this.shuffle = false,
     this.errorMessage,
@@ -331,6 +341,11 @@ class SystemMediaState {
   final bool canSkipNext;
   final bool canSkipPrevious;
   final bool canSeek;
+
+  /// Whether a Play action is offered (false while a focus session blocks
+  /// music: break, warning, timer pause, recovery, hold). The handler
+  /// still enforces the policy for cached controls.
+  final bool canPlay;
   final PlaybackRepeat repeat;
   final bool shuffle;
   final String? errorMessage;

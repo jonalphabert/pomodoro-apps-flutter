@@ -47,7 +47,10 @@ void main() {
     expect(a.cycleMinutes, 35);
     expect(
       config.hashCode,
-      SessionConfig.decode(config.encode(), columnVersion: 1).hashCode,
+      SessionConfig.decode(
+        config.encode(),
+        columnVersion: SessionConfig.currentVersion,
+      ).hashCode,
     );
     expect(const CueToken('s', 0, 5), const CueToken('s', 0, 5));
     expect(

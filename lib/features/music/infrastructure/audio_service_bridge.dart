@@ -77,21 +77,25 @@ class _FocusFlowAudioHandler extends BaseAudioHandler {
       _lastItem = item;
       mediaItem.add(item);
     }
+    // While a focus session blocks music (break, warning, pause, hold) no
+    // Play action is offered; the coordinator still rejects a cached one.
+    final showToggle = s.playing || s.canPlay;
     final controls = <MediaControl>[
       if (s.canSkipPrevious) MediaControl.skipToPrevious,
-      s.playing ? MediaControl.pause : MediaControl.play,
+      if (showToggle) s.playing ? MediaControl.pause : MediaControl.play,
       if (s.canSkipNext) MediaControl.skipToNext,
       MediaControl.stop,
     ];
-    final playIndex = s.canSkipPrevious ? 1 : 0;
+    final toggleIndex = s.canSkipPrevious ? 1 : 0;
+    final nextIndex = toggleIndex + (showToggle ? 1 : 0);
     playbackState.add(
       PlaybackState(
         controls: controls,
         systemActions: {if (s.canSeek) MediaAction.seek},
         androidCompactActionIndices: [
           if (s.canSkipPrevious) 0,
-          playIndex,
-          if (s.canSkipNext) playIndex + 1,
+          if (showToggle) toggleIndex,
+          if (s.canSkipNext) nextIndex,
         ],
         processingState: switch (s.processing) {
           domain.PlayerProcessing.idle => AudioProcessingState.idle,

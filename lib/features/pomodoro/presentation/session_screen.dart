@@ -16,7 +16,10 @@ import 'recovery_completion_views.dart';
 /// Orientation: landscape preferred while a session is live, portrait for
 /// the recovery and completion decisions; restored by disposal.
 class SessionScreen extends ConsumerStatefulWidget {
-  const SessionScreen({super.key});
+  const SessionScreen({super.key, this.musicStatus});
+
+  /// Active-screen music line (app layer, Phase 7); null in isolation.
+  final Widget? musicStatus;
 
   @override
   ConsumerState<SessionScreen> createState() => _SessionScreenState();
@@ -85,7 +88,10 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     );
     final kind = ref.watch(sessionCoordinatorProvider.select((s) => s.kind));
     final body = switch (kind) {
-      SessionViewKind.active => ActiveSessionView(onStop: _confirmStop),
+      SessionViewKind.active => ActiveSessionView(
+        onStop: _confirmStop,
+        musicStatus: widget.musicStatus,
+      ),
       SessionViewKind.recovery => const RecoveryView(),
       SessionViewKind.completed => const CompletionView(),
       SessionViewKind.idle ||
