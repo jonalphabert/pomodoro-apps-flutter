@@ -78,3 +78,5 @@ Standalone player screens (`docs/MUSIC_PLAYER.md` §9). One new shared component
 
 ## 7. Deliverables
 Design prototype must map all tokens to semantic names, show five themes across main screens, responsive layouts and interaction states. Handoff includes component catalog, token table, navigation and state map. Implement visual choices only after reviewing against PRD; no new features via visual design alone.
+
+**Phase 7 note:** the active-screen music line (`SessionMusicLine`) and Settings → Sound ("Countdown cue" switch, "Cue volume" slider) use existing components only: `CompactMusicStatus`, a secondary `AppButton`, `AppSettingsTile.toggle` and `AppPercentSlider`. No new tokens were added. The wording follows prototype v0.2 (`Main.dc.html`). A disabled "Music off" button carries the accessible name "Music unavailable during break, cue or pause".

@@ -55,7 +55,12 @@ Background: foreground active screen is the guaranteed target. Best-effort cues 
   - A song tap queues the full displayed list (current search) starting at that song. A playlist Play queues the playlist order.
   - Stop clears the queue. Shuffle and repeat are runtime only, default off.
   - Interruptions never auto-resume (the conservative default below).
-  - Until Phase 7, starting a session stops standalone playback and clears its queue; the queue-position snapshot below is not yet kept. Phase 7 decides whether to keep the snapshot (for an explicit later resume only) or drop it from this rule.
+  - Phase 7 decision: starting a session stops standalone playback and clears its queue. The standalone queue-position snapshot in the rule below is **dropped**: standalone never auto-resumes, and an explicit "resume standalone" feature is not in scope.
+  - Phase 7 clarifications of the rule below:
+    - During a session, system or notification **Pause, Stop or dismiss** pauses focus music as a user pause. It never cancels the timer.
+    - System **Play** is not offered during a session; the user resumes music in the app ("Resume music").
+    - After a call, focus loss or headset unplug, music stays paused until the user resumes it. There is no transient auto-resume (the conservative default).
+    - Cue enabled and cue volume are captured at Start and apply from the next session (`docs/AUDIO_INTEGRATION.md`).
 - Starting Pomodoro stops standalone ownership, snapshots queue position, loads selected focus playlist at start (even if same playlist). Standalone playback does not auto-resume when session ends. Focus default repeat-all to cover long sessions; shuffle uses config if enabled. User/media pause during focus suppresses auto-resume until explicit in-app resume-music; break/warning blocks play/seek/next/previous that could initiate playback (non-play actions no-op during blocked window). Calls/headset disconnect/audio focus loss: pause; no automatic restart after unsafe interruption unless verified transient and focus state permits, with conservative default requiring user resume.
 
 ## 7. Settings

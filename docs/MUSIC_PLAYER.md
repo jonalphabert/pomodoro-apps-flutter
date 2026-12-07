@@ -23,7 +23,7 @@ JustAudioEngine        AudioSessionFocus       AudioServiceBridge
   - domain: `playback_queue.dart`, `playback_state.dart`
   - application: `music_player_controller.dart`
   - infrastructure: `just_audio_engine.dart`, `audio_session_focus.dart`, `audio_service_bridge.dart`
-  - app wiring: `lib/app/providers.dart`, `lib/app/playback_exclusion.dart`, `lib/app/app.dart`
+  - app wiring: `lib/app/providers.dart`, `lib/app/app.dart` (`playback_exclusion.dart` removed in Phase 7)
   - UI: `player_screen.dart`, `queue_sheet.dart`, `widgets/connected_mini_player.dart`, `lib/shared/widgets/app_percent_slider.dart`
 
 ## 2. Source resolution
@@ -158,6 +158,8 @@ Rules:
   - tested in all five themes at 200 % text with Android tap-target and labelled-target guidelines.
 
 ## 10. Temporary Pomodoro exclusion (Phase 6 only)
+> **Superseded in Phase 7.** The guard and `lib/app/playback_exclusion.dart` were removed. Session arbitration now lives in the `AudioCoordinator` (`docs/AUDIO_INTEGRATION.md`). This section is kept as Phase 6 history.
+
 - `standaloneExclusionGuardProvider` (`lib/app/playback_exclusion.dart`, read in `appStartupProvider` after session restore) watches the session.
 - `sessionExcludesStandalone` returns true while a session is starting, loading, active (any phase, paused included) or in recovery.
 - When the guard engages:

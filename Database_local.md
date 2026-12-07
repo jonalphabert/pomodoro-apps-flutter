@@ -140,5 +140,25 @@ No schema change (still v1, no migration). Details: `docs/MUSIC_PLAYER.md`.
   - `settings.music_gain` is written through `SettingsController.change` once per slider release (finite 0..1; NaN/∞ rejected by `AppSettings` validation).
   - `tracks.availability` is set to `corrupt` through the existing `setAvailability` only when the decoder rejects a file that the resolver still reports as readable. Transient failures and permission-off mark nothing.
 
+## Implementation status (Phase 7)
+No schema change (still v1, no migration, no new table or column). Details: `docs/AUDIO_INTEGRATION.md` §11.
+- **`active_session.config_json` version 2** (`config_version = 2` for new sessions) adds:
+  - `cueGain`: finite 0..1, captured from `settings.cue_gain` at Start;
+  - `shuffleSeed`: int or null, drawn at setup when shuffle is on and the session has more than one track.
+
+  Version 1 rows remain readable (cue gain 1, no seed). The JSON `v` must equal the column. Unknown versions are rejected as invalid, never rewritten.
+- **`session_effects.playback_snapshot_json`** now holds the focus playback checkpoint, `FocusPlaybackSnapshot` v1: `{v, sessionId, entry, trackId, positionMs ≤ 24 h, userHold, systemHold, seq, atMs}`.
+  - Writes (`PlaybackSnapshotRepository.writePlaybackSnapshot`) are a transactional upsert. They succeed only while the stored session is the same id and `running`/`paused`; a terminal session is never resurrected by a late write.
+  - A lower `seq` never overwrites a higher one.
+  - Only `playback_snapshot_json` and `updated_at_ms` are written. DND and reminder columns are never touched.
+  - At session end the column is set to NULL. A row without DND or reminder obligations is deleted together with the session, as already defined in Phase 4.
+  - On load, the snapshot is strictly decoded against the session id and the recomputed focus order. An invalid snapshot falls back to entry 0 with the user hold set, and nothing is guessed.
+- **Settings:** `cue_enabled` and `cue_gain` are now editable (Settings → Sound) through the existing repository. They apply from the next session.
+- Standalone queue state is still not persisted.
+- Tests:
+  - `test/features/pomodoro/data/drift_session_repository_test.dart` (group "Phase 7 playback snapshot");
+  - `test/features/pomodoro/domain/pomodoro_config_test.dart` (v2 round trip, v1 legacy read, strict cases);
+  - `test/core/audio/focus_queue_test.dart`.
+
 ## 6. Migrations / lifecycle
 Use Drift schema snapshots and migration tests; no destructive fallback on upgrade. Test empty install, upgrade with fixtures, transaction rollback, concurrent start and foreign key behavior. On DB corruption provide clear recovery/reset confirmation (settings reset alone not destructive); don't silently delete playlists. Session snapshots are local operational data, not long-term history. Reset settings preserves playlists and original media. Review OS backup exclusions for DB/locators/active state; restore cannot assume URI grants survive. See Security.md.

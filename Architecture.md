@@ -86,8 +86,20 @@ Priority: OS calls/focus loss/safety > phase cue > focus music > standalone musi
 - `AudioServiceBridge` (audio_service 0.18.19) only mirrors state and forwards system commands; it holds no player. `MainActivity` extends `AudioServiceActivity`, so UI and service share one engine and one isolate.
 - Generation tokens, per-load event tokens, a serialised native op chain with urgent pause/stop/volume, injectable timeouts and a forced-silence fallback (volume 0) implement the race rules above for standalone playback. The bounded skip is once per traversal, at most 25 consecutive.
 - Advancement is Dart-controlled (one resolved source per load), so playback is not gapless.
-- Owner values `none`/`standalone` are used; `pomodoro` is reserved.
-- A temporary guard (`lib/app/playback_exclusion.dart`) stops standalone music, clears its queue and rejects play while a session is starting, active or recovering. It never restores. Phase 7 replaces it with the reducer in the table above, plus the cue player.
+- The Phase 6 temporary exclusion guard was removed in Phase 7.
+
+**Implementation status (Phase 7, Pomodoro × music; details `docs/AUDIO_INTEGRATION.md`):**
+- `AudioCoordinator` (`lib/app/audio/`, one app-scoped Notifier) is the arbiter named above. It watches the `SessionCoordinator` and `MusicPlayerController` through selectors and decides with the pure `AudioPolicy` reducer (`lib/core/audio/`), which implements the table above. It drives the existing controller through a narrow session API (`reserveForSession`, `loadFocusQueue`, `focusPlay`, `focusSilence`, `forceMute`, `focusNavigate`, `setSessionControls`, `releaseSession`). There is still one music engine and one media session.
+- Owner `pomodoro` is now used. Cues reach the coordinator through `CueRelay` (`cueSinkProvider`), which avoids a provider cycle. The cue player is a dedicated preloaded `CuePlayer` (`JustAudioCuePlayer`, bundled 120 ms WAV).
+- Silence barrier: music pause acknowledgment within 150 ms, else app-local mute within 100 ms, else the cue is suppressed and the session is marked degraded. The timer never waits on audio.
+- Audio focus uses leases (`FocusLease.music`, `FocusLease.cue`) in `AudioSessionFocus`. The session deactivates only when no lease remains. The cue lease is transient-may-duck.
+- Clarifications of the rules above:
+  1. Standalone playback is stopped at Start. Its queue is not snapshotted, because it is never auto-restored.
+  2. During a session, OS Pause, Stop and dismiss mean "user hold". OS Play is rejected; the play control is hidden.
+  3. A system interruption never auto-resumes music. The user resumes it in the app.
+  4. Focus playback checkpoints go to `session_effects.playback_snapshot_json`. They are written at actions, never per tick.
+
+  Device behaviour is unverified.
 
 ## 5. Native capabilities
 `MediaLibraryPort.scan/resolve/import`, `DndPort.capability/requestAccess/activate/deactivate/reconcile`, `OrientationPort`, `KeepAwakePort`, `BoundaryReminderPort`, `ClockPort`. Typed failures: denied, revoked, unsupported, missing, corrupt, busy, unknown. Capability flags update after lifecycle resume. Android MediaStore.Audio query on background dispatcher, content URIs by volume/ID; SAF selected files fallback with persistable URI grants where offered. Android 13+ READ_MEDIA_AUDIO, older supported APIs READ_EXTERNAL_STORAGE maxSdkVersion 32 only if needed. iOS security-scoped document access with balanced start/stop and bookmarks, or deliberate sandbox import; no whole-device scan. Test actual decoder URI support; if needed use safe scoped file descriptor or managed import, not unrestricted path access.

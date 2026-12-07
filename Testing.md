@@ -90,3 +90,36 @@ Phase 6 (Standalone Music Player, see `docs/PHASE_06_IMPLEMENTATION_REPORT.md` �
   - calls, other-app focus, headset unplug, Bluetooth;
   - real decoding of corrupt files, the API 34+ foreground-service type, TalkBack, profile timings and battery.
   - The checklist is in `docs/MUSIC_PLAYER.md` §13. A device-only `integration_test` for playback is still to be written.
+
+Phase 7 (Audio Integration, see `docs/PHASE_07_IMPLEMENTATION_REPORT.md` §9 and `docs/AUDIO_INTEGRATION.md`):
+- **New acceptance IDs (Phase 7):**
+
+| ID | Scenario | Expected |
+|---|---|---|
+| A01 | Silence barrier timeout | Verified fallback (mute) or cue suppressed; no overlap; timer unaffected; explicit degraded result |
+| A02 | Cue asset missing / preload failure / decoder timeout | Visual fallback, no retry storm, no phase delay |
+| A03 | Previous cue still running at next focus | Cue silenced before music; a stale cue callback cannot restart |
+| A04 | Manual pause before a warning or interruption | Explicit Resume music only during valid focus; timer Resume does not override |
+| A05 | Gain change during transient mute | Persisted gain correct, no premature unmute; cue gain independent |
+| A06 | External OS Stop during focus | Music suppressed, timer not cancelled, owner gate retained |
+| A07 | Duplicate init / recreation / rapid session turnover | One music engine, one cue player, one media session |
+| A08 | Cold recovery with changed playlist, revoked URI, malformed snapshot, pending cleanup | Safe fallback, no autonomous playback |
+
+- **Test doubles:**
+  - `FakeCuePlayer` records plays and gains. It can make a play hang (`playGate`) or a silence hang, and can fail preload. Its overlap probe checks that music is inaudible at cue start.
+  - `FakeMusicEngine` adds `pauseHangs`, `volumeHangs` and `audible`.
+  - `FakeAudioFocus` adds lease tracking and `grantCue`.
+  - `SessionHarness(recordCues: false)` routes real `SessionCoordinator` cues into the real `AudioCoordinator` through `CueRelay`, with the real controller and in-memory Drift.
+- **Coverage:**
+  - `test/app/audio/audio_coordinator_test.dart` covers T03, T07–T11, T13, T17–T19, T24, T25, T28–T30 and A01–A04, A06–A08 at application level, without real audio.
+  - A05 is covered in `music_player_controller_test.dart`.
+  - `test/core/audio/` covers the policy table, cue verdicts, the seeded order, the snapshot codec and the cue asset format.
+  - `test/app/audio/session_music_line_test.dart` covers distinct pause wording, 48 dp targets, the disabled reason label, five themes at 200 % text and the visual warning without sound.
+  - Settings cue toggle and volume are covered in `player_screens_test.dart`.
+- **Not tested (needs a phone):**
+  - real cue onset latency and overlap with real output;
+  - background cues and music during breaks;
+  - calls, Bluetooth and headset routes;
+  - notification and headset buttons during a session;
+  - process death and recovery with real media;
+  - TalkBack, frame timings, the 60-minute session and 10 start/stop cycles.

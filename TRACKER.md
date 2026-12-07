@@ -9,7 +9,7 @@ MVP: 0%
 - Phase 4 — Pomodoro Core: done for review (see docs/PHASE_04_IMPLEMENTATION_REPORT.md and docs/POMODORO_ENGINE.md; local gates passed, device/TalkBack/performance verification blocked — no phone)
 - Phase 5 — Local Music Library: done for review (see docs/PHASE_05_IMPLEMENTATION_REPORT.md and docs/MUSIC_LIBRARY.md; local gates passed, device/TalkBack/performance verification blocked — no phone; AC04/T17 partial until Phase 6)
 - Phase 6 — Standalone Music Player: done for review (see docs/PHASE_06_IMPLEMENTATION_REPORT.md and docs/MUSIC_PLAYER.md; local gates passed, 632 tests; background playback, media controls, focus/headset, TalkBack and performance verification blocked — no phone)
-- Phase 7 — Audio Integration: todo
+- Phase 7 — Audio Integration: done for review (see docs/PHASE_07_IMPLEMENTATION_REPORT.md and docs/AUDIO_INTEGRATION.md; local gates passed, 719 tests; cue latency/overlap with real output, background, calls/headset/Bluetooth, media buttons, TalkBack and performance verification blocked — no phone)
 - Phase 8 — Native Focus Mode: todo
 - Phase 9 — Quality Assurance: todo
 - Phase 10 — Release & Deployment: todo
