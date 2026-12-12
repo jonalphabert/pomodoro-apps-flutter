@@ -13,6 +13,11 @@
          holds during playback. No POST_NOTIFICATIONS request: media-session
          notifications are exempt. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Phase 8 optional Do Not Disturb (docs/NATIVE_FOCUS_MODE.md): special
+         access the user grants in system Settings ("Do Not Disturb access");
+         never requested at launch. Used only for FocusFlow's own
+         session-scoped AutomaticZenRule; no global DND changes. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <application

@@ -9,6 +9,7 @@ import '../features/settings/application/settings_controller.dart';
 import '../features/themes/application/theme_controller.dart';
 import 'audio/audio_coordinator.dart';
 import 'config/app_config.dart';
+import 'focus/focus_mode_coordinator.dart';
 import 'router/app_router.dart';
 
 /// Startup readiness: opening settings implies the DB opened, migrated and
@@ -24,6 +25,9 @@ final appStartupProvider = FutureProvider<void>((ref) async {
   // so ownership is reserved while a stored session is classified. It
   // creates no audio engine, cue player or focus request by itself.
   ref.read(audioCoordinatorProvider);
+  // Phase 8 native focus effects (lib/app/focus): resolves stale owned DND
+  // obligations first; never activates anything on its own.
+  ref.read(focusModeProvider);
   // Classify a stored session before the router exists, so the first route
   // is already correct (recovery cannot be bypassed). Never throws: read
   // failures become a recoverable state.
@@ -109,6 +113,8 @@ class _SessionLifecycleObserverState
     _listener = AppLifecycleListener(
       onResume: () =>
           ref.read(sessionCoordinatorProvider.notifier).onAppResumed(),
+      // Phase 8: the single lifecycle source for native focus effects.
+      onStateChange: (s) => ref.read(focusModeProvider.notifier).onLifecycle(s),
     );
   }
 

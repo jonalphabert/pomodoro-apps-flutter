@@ -13,6 +13,7 @@ import '../../features/themes/presentation/theme_selection_screen.dart';
 import '../../shared/widgets/placeholder_view.dart';
 import '../audio/session_music_line.dart';
 import '../dev/component_gallery_screen.dart';
+import '../focus/focus_mode_widgets.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
 
@@ -101,7 +102,9 @@ GoRouter buildRouter({
           routes: [
             GoRoute(
               path: AppRoutes.settings,
-              builder: (_, _) => const SettingsScreen(),
+              builder: (_, _) => const SettingsScreen(
+                focusModeSection: FocusModeSettingsSection(),
+              ),
               routes: [
                 GoRoute(
                   path: 'themes',
@@ -116,7 +119,9 @@ GoRouter buildRouter({
     // Outside the shell: no bottom navigation (PRD §4).
     GoRoute(
       path: AppRoutes.session,
-      builder: (_, _) => const SessionScreen(musicStatus: SessionMusicLine()),
+      builder: (_, _) => const SessionScreen(
+        musicStatus: SessionStatusSlot(music: SessionMusicLine()),
+      ),
     ),
     if (includeDevRoutes)
       GoRoute(

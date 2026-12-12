@@ -17,7 +17,10 @@ import '../domain/session_snapshot.dart';
 /// * Clearing refuses while a `session_effects` row carries a cleanup
 ///   obligation; Phase 4 creates none and never deletes one.
 class DriftSessionRepository
-    implements SessionRepository, PlaybackSnapshotRepository {
+    implements
+        SessionRepository,
+        PlaybackSnapshotRepository,
+        DndEffectsRepository {
   DriftSessionRepository(this._db);
 
   final AppDatabase _db;
@@ -101,6 +104,100 @@ class DriftSessionRepository
       )..where((t) => t.singletonId.equals(1))).go();
       return ClearOutcome.cleared;
     });
+  });
+
+  // ------------------------------------------------ DND obligation
+
+  @override
+  Future<bool> markDndPending(String sessionId, {required int nowMs}) =>
+      _guard(() async {
+        return _db.transaction(() async {
+          final live =
+              await (_db.select(_db.activeSession)..where(
+                    (t) =>
+                        t.singletonId.equals(1) &
+                        t.sessionId.equals(sessionId) &
+                        t.status.isIn(const ['running', 'paused']),
+                  ))
+                  .getSingleOrNull();
+          if (live == null) return false;
+          final existing = await (_db.select(
+            _db.sessionEffects,
+          )..where((t) => t.sessionId.equals(sessionId))).getSingleOrNull();
+          if (existing == null) {
+            await _db
+                .into(_db.sessionEffects)
+                .insert(
+                  SessionEffectsCompanion.insert(
+                    sessionId: Value(sessionId),
+                    dndCleanupPending: const Value(1),
+                    updatedAtMs: nowMs,
+                  ),
+                );
+          } else {
+            // Only the DND marker: playback snapshot and reminder untouched.
+            await (_db.update(
+              _db.sessionEffects,
+            )..where((t) => t.sessionId.equals(sessionId))).write(
+              SessionEffectsCompanion(
+                dndCleanupPending: const Value(1),
+                updatedAtMs: Value(nowMs),
+              ),
+            );
+          }
+          return true;
+        });
+      });
+
+  @override
+  Future<bool> recordDndRuleId(
+    String sessionId,
+    String ruleId, {
+    required int nowMs,
+  }) => _guard(() async {
+    if (ruleId.isEmpty || ruleId.length > 256) {
+      throw ArgumentError.value(ruleId.length, 'ruleId length');
+    }
+    final n =
+        await (_db.update(_db.sessionEffects)..where(
+              (t) =>
+                  t.sessionId.equals(sessionId) & t.dndCleanupPending.equals(1),
+            ))
+            .write(
+              SessionEffectsCompanion(
+                dndRuleId: Value(ruleId),
+                updatedAtMs: Value(nowMs),
+              ),
+            );
+    return n == 1;
+  });
+
+  @override
+  Future<void> clearDndObligation(String sessionId, {required int nowMs}) =>
+      _guard(() async {
+        await (_db.update(
+          _db.sessionEffects,
+        )..where((t) => t.sessionId.equals(sessionId))).write(
+          SessionEffectsCompanion(
+            dndCleanupPending: const Value(0),
+            dndRuleId: const Value(null),
+            updatedAtMs: Value(nowMs),
+          ),
+        );
+      });
+
+  @override
+  Future<List<DndObligation>> pendingDndObligations() => _guard(() async {
+    final rows =
+        await (_db.select(_db.sessionEffects)..where(
+              (t) => t.dndCleanupPending.equals(1) | t.dndRuleId.isNotNull(),
+            ))
+            .get();
+    return [
+      for (final r in rows)
+        if (r.sessionId case final id?)
+          DndObligation(sessionId: id, ruleId: r.dndRuleId),
+    ];
   });
 
   // ------------------------------------------------ playback snapshot

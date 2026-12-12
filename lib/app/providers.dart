@@ -2,6 +2,7 @@
 // wired. Tests override these providers (see test/helpers/).
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/audio/cue_player.dart';
@@ -11,6 +12,8 @@ import '../core/clock/platform_session_clock.dart';
 import '../core/database/app_database.dart';
 import '../core/id/session_id.dart';
 import '../core/logging/app_logger.dart';
+import '../core/platform/dnd_port.dart';
+import '../core/platform/keep_awake_port.dart';
 import '../features/music/data/drift_playlist_repository.dart';
 import '../features/music/data/drift_track_repository.dart';
 import '../features/music/data/platform_media_library.dart';
@@ -151,3 +154,24 @@ final systemMediaProvider = Provider<SystemMediaPort>(
 
 /// Shuffle randomness; tests inject a seeded [Random].
 final playbackRandomProvider = Provider<Random>((ref) => Random());
+
+// ------------------------------------------------------- Phase 8 focus mode
+
+/// Android: owned automatic zen rule adapter; elsewhere unsupported
+/// (iOS gets manual Focus guidance only).
+final dndPortProvider = Provider<DndPort>(
+  (ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? PlatformDndPort()
+      : const UnsupportedDndPort(),
+);
+
+/// Screen-on flag of the current Activity window (no CPU wake lock).
+final keepAwakePortProvider = Provider<KeepAwakePort>(
+  (ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? const PlatformKeepAwakePort()
+      : const NoopKeepAwakePort(),
+);
+
+final dndEffectsRepositoryProvider = Provider<DndEffectsRepository>(
+  (ref) => DriftSessionRepository(ref.watch(appDatabaseProvider)),
+);

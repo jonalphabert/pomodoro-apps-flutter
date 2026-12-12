@@ -437,6 +437,35 @@ class SessionCoordinator extends Notifier<SessionState> {
     );
   }
 
+  /// Phase 8: after an effect owner (DND) resolved its obligation, clears
+  /// the retained terminal record and lifts [SessionState.cleanupBlocked].
+  /// Never touches a live (running/paused) record. Returns whether the
+  /// block is gone.
+  Future<bool> retryCleanupClear() => _enqueue(() async {
+    if (!state.cleanupBlocked) return true;
+    final StoredSession stored;
+    try {
+      stored = await _repo.load();
+    } catch (e) {
+      _log.warning('session', 'retry clear: load failed', e);
+      return false;
+    }
+    switch (stored) {
+      case NoStoredSession():
+        _emit(SessionState.idle);
+        return true;
+      case ValidStoredSession(:final snapshot)
+          when snapshot.status == SessionStatus.running ||
+              snapshot.status == SessionStatus.paused:
+        return false;
+      case ValidStoredSession(:final snapshot):
+        await _clearAndGoIdle(snapshot.sessionId, keepOnError: true);
+      case InvalidStoredSession(:final sessionId):
+        await _clearAndGoIdle(sessionId, keepOnError: true);
+    }
+    return !state.cleanupBlocked;
+  });
+
   Future<void> _clearAndGoIdle(
     String? sessionId, {
     required bool keepOnError,

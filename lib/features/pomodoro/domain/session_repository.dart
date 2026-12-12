@@ -94,3 +94,36 @@ abstract interface class PlaybackSnapshotRepository {
   /// cleanup obligations; the session clear removes an obligation-free row.
   Future<void> clearPlaybackSnapshot(String sessionId, {required int nowMs});
 }
+
+/// One pending DND cleanup obligation (`session_effects`).
+class DndObligation {
+  const DndObligation({required this.sessionId, this.ruleId});
+  final String sessionId;
+
+  /// NULL when the native rule id was never persisted (crash gap): the
+  /// native side then finds the rule by the session's condition identity.
+  final String? ruleId;
+}
+
+/// Durable DND ownership in the existing `session_effects` columns
+/// `dnd_cleanup_pending` and `dnd_rule_id` (Phase 8, Database_local.md).
+/// Never touches `playback_snapshot_json` or `reminder_cleanup_pending`.
+abstract interface class DndEffectsRepository {
+  /// Records cleanup intent **before** any native side effect. Only for the
+  /// live (running/paused) stored session; returns whether it was written.
+  Future<bool> markDndPending(String sessionId, {required int nowMs});
+
+  /// Persists the owned rule id while the obligation is pending (the
+  /// session may already be terminal: the id still helps cleanup).
+  Future<bool> recordDndRuleId(
+    String sessionId,
+    String ruleId, {
+    required int nowMs,
+  });
+
+  /// Clears the obligation after cleanup was confirmed or absence verified.
+  Future<void> clearDndObligation(String sessionId, {required int nowMs});
+
+  /// Every unresolved DND obligation (at most one with the singleton).
+  Future<List<DndObligation>> pendingDndObligations();
+}

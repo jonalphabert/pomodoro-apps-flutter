@@ -17,7 +17,11 @@ import '../domain/app_settings.dart';
 /// existing keep-awake preference. Sound, focus mode, permissions and reset
 /// arrive with their phases.
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.focusModeSection});
+
+  /// Phase 8 "Focus mode" section (Do Not Disturb), injected by the app
+  /// layer because it joins settings and the native focus coordinator.
+  final Widget? focusModeSection;
 
   Future<void> _change(
     BuildContext context,
@@ -98,6 +102,10 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (focusModeSection != null) ...[
+                const AppSectionHeader(title: 'Focus mode'),
+                focusModeSection!,
+              ],
               const AppSectionHeader(title: 'Session'),
               AppSettingsGroup(
                 children: [

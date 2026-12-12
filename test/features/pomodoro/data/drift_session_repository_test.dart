@@ -344,4 +344,96 @@ void main() {
       );
     });
   });
+
+  group('Phase 8 DND obligation (session_effects)', () {
+    Future<SessionEffectRow?> effects(String id) => (db.select(
+      db.sessionEffects,
+    )..where((t) => t.sessionId.equals(id))).getSingleOrNull();
+
+    test(
+      'intent only for the live stored session; never for a terminal one',
+      () async {
+        expect(await repo.markDndPending('a', nowMs: 1), isFalse);
+        final s = started('a');
+        await repo.insert(s);
+        expect(await repo.markDndPending('a', nowMs: 2), isTrue);
+        expect((await effects('a'))!.dndCleanupPending, 1);
+        final cancelled = TimerEngine.cancel(
+          s,
+          const ClockSample(monotonicMs: 2000, wallMs: 1767225601000),
+        );
+        await repo.update(cancelled, expectedRevision: s.revision);
+        await repo.clearDndObligation('a', nowMs: 3);
+        expect(await repo.markDndPending('a', nowMs: 4), isFalse);
+      },
+    );
+
+    test('preserves the playback snapshot and the reminder marker', () async {
+      await repo.insert(started('a'));
+      await repo.writePlaybackSnapshot(
+        'a',
+        '{"v":1,"seq":1}',
+        seq: 1,
+        nowMs: 1,
+      );
+      await (db.update(
+        db.sessionEffects,
+      )..where((t) => t.sessionId.equals('a'))).write(
+        const SessionEffectsCompanion(reminderCleanupPending: Value(1)),
+      );
+      await repo.markDndPending('a', nowMs: 2);
+      expect(await repo.recordDndRuleId('a', 'rule-9', nowMs: 3), isTrue);
+      await repo.clearDndObligation('a', nowMs: 4);
+      final e = (await effects('a'))!;
+      expect(e.playbackSnapshotJson, '{"v":1,"seq":1}');
+      expect(e.reminderCleanupPending, 1);
+      expect(e.dndCleanupPending, 0);
+      expect(e.dndRuleId, isNull);
+    });
+
+    test('rule id is recorded only while the obligation is pending (also '
+        'after the session ended) and is length-checked', () async {
+      final s = started('a');
+      await repo.insert(s);
+      expect(await repo.recordDndRuleId('a', 'r', nowMs: 1), isFalse);
+      await repo.markDndPending('a', nowMs: 2);
+      await repo.update(
+        TimerEngine.cancel(
+          s,
+          const ClockSample(monotonicMs: 2000, wallMs: 1767225601000),
+        ),
+        expectedRevision: s.revision,
+      );
+      expect(await repo.recordDndRuleId('a', 'r', nowMs: 3), isTrue);
+      await expectLater(
+        repo.recordDndRuleId('a', 'x' * 257, nowMs: 4),
+        throwsA(anything),
+      );
+    });
+
+    test('pending obligation blocks clearing the session; resolving it lets '
+        'the terminal record go (with its effects row)', () async {
+      final s = started('a');
+      await repo.insert(s);
+      await repo.markDndPending('a', nowMs: 1);
+      await repo.recordDndRuleId('a', 'rule-1', nowMs: 2);
+      expect(await repo.pendingDndObligations(), [
+        isA<DndObligation>()
+            .having((o) => o.sessionId, 'sessionId', 'a')
+            .having((o) => o.ruleId, 'ruleId', 'rule-1'),
+      ]);
+      await repo.update(
+        TimerEngine.cancel(
+          s,
+          const ClockSample(monotonicMs: 2000, wallMs: 1767225601000),
+        ),
+        expectedRevision: s.revision,
+      );
+      expect(await repo.clear('a'), ClearOutcome.cleanupPending);
+      await repo.clearDndObligation('a', nowMs: 3);
+      expect(await repo.pendingDndObligations(), isEmpty);
+      expect(await repo.clear('a'), ClearOutcome.cleared);
+      expect(await effects('a'), isNull);
+    });
+  });
 }

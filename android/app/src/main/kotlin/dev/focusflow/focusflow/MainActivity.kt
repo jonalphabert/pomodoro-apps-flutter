@@ -4,9 +4,11 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.lang.ref.WeakReference
 
 /**
  * Extends audio_service's AudioServiceActivity (Phase 6): the Flutter engine
@@ -16,6 +18,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : AudioServiceActivity() {
     private var media: MediaLibraryChannel? = null
+    private var screen: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -42,10 +45,35 @@ class MainActivity : AudioServiceActivity() {
         // The engine may outlive this Activity (audio_service), so the channel
         // is per engine and only re-attached here.
         media = MediaLibraryChannel.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Phase 8 (docs/NATIVE_FOCUS_MODE.md): owned DND rule adapter, bound to the
+        // application context so cleanup works while the engine outlives us.
+        DndChannel.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Screen-on flag of THIS Activity window only (no wake lock). The
+        // handler is cleared with the Activity; the flag dies with its window.
+        screenOwner = WeakReference(this)
+        screen = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "focusflow/screen").also {
+            it.setMethodCallHandler { call, result ->
+                if (call.method != "setKeepScreenOn") return@setMethodCallHandler result.notImplemented()
+                val on = call.argument<Boolean>("on") == true
+                if (on) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                result.success(true)
+            }
+        }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         MediaLibraryChannel.detach(this)
+        // Only if no newer Activity re-bound the channel meanwhile.
+        if (screenOwner?.get() === this) {
+            screen?.setMethodCallHandler(null)
+            screenOwner = null
+        }
+        screen = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         media = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -68,6 +96,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     private companion object {
+        @Volatile private var screenOwner: WeakReference<MainActivity>? = null
+
         fun bootCount(resolver: ContentResolver): Int? =
             try {
                 Settings.Global.getInt(resolver, Settings.Global.BOOT_COUNT)
