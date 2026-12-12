@@ -66,6 +66,15 @@ Background: foreground active screen is the guaranteed target. Best-effort cues 
 ## 7. Settings
 Five theme cards with preview and immediate application; persist selected theme. Music and cue gain controls (0–100%), cue enabled, haptic optional, keep awake default on, DND default off. DND opt-in explains OS permission and scope; default applies across running focus and break including user pause until session ends (clear UX explanation). Never disable user's existing DND or bypass critical exceptions. If denied/revoked, timer continues; show unobtrusive status. iOS show manual Focus guidance, no fake toggle success. Do not request media or DND at launch. About/privacy, reset app settings (does not delete media), permission help.
 
+- Phase 8 clarifications (`docs/NATIVE_FOCUS_MODE.md`):
+  - DND uses one FocusFlow-owned session rule (Priority; alarms and media allowed; other categories follow the user's own settings). Android 8–9: manual guidance only.
+  - The active-screen status shows "Do Not Disturb on" only when Android confirms it (Android 15+). On Android 10–14 they show "requested".
+  - If the user turns the rule off, or revokes access, during a session, FocusFlow does not turn it back on for that session.
+  - After cold recovery, Resume continues the timer without DND; DND returns with the next session.
+  - If FocusFlow cannot confirm that its rule was removed, a warning with Try again / Open settings is shown, and a new session cannot start until it is resolved.
+  - DND and keep-awake choices apply from the next session.
+  - Optional boundary reminders are deferred (no notification permission requested).
+
 ## 8. Accessibility and nonfunctional criteria
 Use Design_System.md; readable countdown from distance, 48dp touch targets, labels not color-only, screen reader phase announcements without per-second spam, reduced motion, 200% text-scale fallback. Theme changes should not rebuild audio/timer engines. No network needed for MVP. Target 60fps on documented reference Android device; performance thresholds in Testing.md are proposed release gates. Avoid unnecessary background battery use.
 

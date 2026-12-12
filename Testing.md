@@ -123,3 +123,28 @@ Phase 7 (Audio Integration, see `docs/PHASE_07_IMPLEMENTATION_REPORT.md` §9 and
   - notification and headset buttons during a session;
   - process death and recovery with real media;
   - TalkBack, frame timings, the 60-minute session and 10 start/stop cycles.
+
+Phase 8 (Native Focus Mode, see `docs/PHASE_08_IMPLEMENTATION_REPORT.md` §9 and `docs/NATIVE_FOCUS_MODE.md`):
+- **Test doubles** (`test/helpers/fake_focus.dart`):
+  - `FakeDndPort` models owned rules keyed by session identity, plus unrelated rules that must stay untouched. It records every call, supports per-method failures and gates (controlled futures), status and access events, and removal that cannot be proven.
+  - `FakeKeepAwake` models an attached or missing Activity and failures.
+  - Tests use the real `SessionCoordinator` and in-memory Drift. `_FlakyEffects` injects DB failures at each DND write.
+- **Coverage:**
+  - `test/app/focus/focus_mode_coordinator_test.dart`:
+    - T22: default off; durable intent before the rule; id before activation; one activation across focus → break → pause; Stop removes only owned rules; requested vs active; no access, manual-only and unsupported; user snooze, disable and delete never reasserted; foreign rule events ignored.
+    - T23: revoked access mid-session with retained obligation and blocked Start until regrant; failed intent write; failed rule-id write with compensation; late activation after Stop; stale cleanup of session A vs new session B; idempotent marker retry; unprovable removal; natural completion.
+    - T13/T30: process death after activation; the crash gap before the id is stored; an orphan without a DB record; no DND after recovery Resume.
+    - T26: keep-awake.
+  - `test/app/focus/focus_mode_widgets_test.dart`: status wording, the explanation sheet before Settings, no forced Settings, disabled guidance on unsupported platforms, the cleanup warning with actions, truthful badges, and five themes at 200 % text with tap targets.
+  - The Phase 4–7 suites still pass, including cue dedup, no overlap, manual pause, ownership and recovery.
+- **Not tested (needs a device):**
+  - real rule creation, activation and state on API 29–34 and 35–36;
+  - user snooze and status broadcasts;
+  - access revoke and regrant;
+  - preexisting user modes;
+  - force-stop and reboot;
+  - OEM settings screens;
+  - the screen timeout with the flag;
+  - rotation, multi-window and tablets;
+  - battery, frame and memory traces.
+- **Not written:** Kotlin unit tests for `DndChannel` identity parsing. There is no JVM test setup yet; see the report's debt list.

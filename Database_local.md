@@ -160,5 +160,19 @@ No schema change (still v1, no migration, no new table or column). Details: `doc
   - `test/features/pomodoro/domain/pomodoro_config_test.dart` (v2 round trip, v1 legacy read, strict cases);
   - `test/core/audio/focus_queue_test.dart`.
 
+## Implementation status (Phase 8)
+No schema change (still v1, no migration, no new table or column). Details: `docs/NATIVE_FOCUS_MODE.md` §5.
+- **`session_effects.dnd_cleanup_pending` / `dnd_rule_id`** are now written through `DndEffectsRepository` (`DriftSessionRepository`):
+  - `markDndPending`: a transactional upsert, only while the stored session is the same id and running/paused. It runs **before** any native call.
+  - `recordDndRuleId`: only while `dnd_cleanup_pending = 1`, also after the session ended. Length ≤ 256.
+  - `clearDndObligation`: sets pending 0 and the rule id NULL, only after native removal or absence was verified for the exact session identity.
+  - `pendingDndObligations`: rows with pending = 1 or a rule id.
+- These writes never touch `playback_snapshot_json` or `reminder_cleanup_pending`. There is no INSERT OR REPLACE and no write per tick.
+- The existing Phase 4 rule is kept: `clear()` refuses while an obligation exists, so the terminal record is retained and Start stays blocked until cleanup resolves. Then `SessionCoordinator.retryCleanupClear()` deletes the terminal row together with its obligation-free effects row.
+- `settings.dnd_enabled` (default 0) and `keep_awake` (default 1) are captured as `dndIntent` / `keepAwakeIntent` in `config_json` at Start (unchanged fields).
+- `reminder_cleanup_pending` is still unused, because boundary reminders are deferred.
+- A persisted per-session user override is **not** stored, since no column exists for it. As a consequence, recovered sessions never re-acquire DND.
+- Tests: `test/features/pomodoro/data/drift_session_repository_test.dart` (group "Phase 8 DND obligation") and `test/app/focus/focus_mode_coordinator_test.dart`.
+
 ## 6. Migrations / lifecycle
 Use Drift schema snapshots and migration tests; no destructive fallback on upgrade. Test empty install, upgrade with fixtures, transaction rollback, concurrent start and foreign key behavior. On DB corruption provide clear recovery/reset confirmation (settings reset alone not destructive); don't silently delete playlists. Session snapshots are local operational data, not long-term history. Reset settings preserves playlists and original media. Review OS backup exclusions for DB/locators/active state; restore cannot assume URI grants survive. See Security.md.

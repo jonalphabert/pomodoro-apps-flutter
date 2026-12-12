@@ -74,3 +74,17 @@ Standalone player (`docs/MUSIC_PLAYER.md`, report §10):
   - The focus checkpoint stores a catalogue track id, the entry index and the position; no URI, title or filename.
   - It is written only for the live stored session and never touches DND columns.
 - **Logs:** audio and cue logs carry the reason, the second and the latency only, with no titles or URIs. Plugin logcat is still not audited on a device.
+
+## Implementation status (Phase 8)
+- **Manifest:** the only new permission is `ACCESS_NOTIFICATION_POLICY` (special access, user-granted in system Settings, never requested at launch).
+  - No new service, receiver, exported component, notification permission, exact alarm, battery exemption, listener or accessibility service.
+  - Runtime receivers for the DND access and rule-status broadcasts use `RECEIVER_NOT_EXPORTED` on API 33+.
+  - Checked with `aapt2 dump permissions` on the debug APK. The release manifest shares `src/main`; the debug-only INTERNET permission is unchanged.
+- **DND safety:**
+  - Native code acts only on rules proven owned: caller-owned enumeration, plus the `focusflow_session/<id>` condition namespace, plus FocusFlow's configuration activity.
+  - Session ids are validated with a regex, and rule ids are re-verified against the session.
+  - No global DND or policy calls are made. Other apps' notifications are never cancelled, and volume is never changed.
+  - Cleanup intent is persisted before the effect and kept until removal is proven.
+- **Settings intent:** only `ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS`, resolved before launch. Arbitrary intents are not accepted from Dart.
+- **Logs:** DND errors carry the failure kind and exception class name only, never policy contents.
+- **Backup:** `allowBackup="false"` is unchanged, so stale ownership is never restored from a backup. A reinstall or data clear leaves at most an orphan rule, which the next launch removes after proving ownership.

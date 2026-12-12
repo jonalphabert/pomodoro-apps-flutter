@@ -108,6 +108,21 @@ Implemented (Phase 5, details in `docs/MUSIC_LIBRARY.md`): feature `lib/features
 
 DND: opt-in special Notification Policy Access, check before action. Android 15+ target behavior: manage app-owned AutomaticZenRule (prefer explicit rule), do not change global policy. Define priority policy preserving allowed user/critical interruptions and media cues as OS permits; validate rule state. Older Android only use safely owned automatic rule when supported; if ownership or cleanup cannot be proved, manual DND fallback. Persist rule ID and cleanup intent before activation, recover crash gaps by enumerating only owned rules with stable identity. Deactivate only app-owned rule; never set global DND off. If user manually changes rule during session respect choice; no re-enable loop. If cleanup fails show warning and settings link; retry on next launch. iOS manual Focus only. Keep-awake only active visible timer, release on exit/background. Orientation portrait on setup/music/settings, allow both landscape on active phone; `try/finally` restore route orientation, apply responsive fallback on large devices and iPad multitasking; do not disable OS adaptive requirements.
 
+**Implementation status (Phase 8, details `docs/NATIVE_FOCUS_MODE.md`):**
+- `FocusModeCoordinator` (`lib/app/focus/`, one app-scoped Notifier) is the single owner of native focus effects. It reconciles them from the committed session view, the one `AppLifecycleListener` and the platform capability, on a serial chain. The timer and the AudioCoordinator never wait on it.
+- `DndPort` (`lib/core/platform/dnd_port.dart`) is backed by `DndChannel.kt` (channels `focusflow/dnd` and `focusflow/dnd_events`, application context only). It manages one **session-scoped** owned rule, identified by condition id `condition://<pkg>/focusflow_session/<sessionId>`, plus the configuration activity, plus caller-owned enumeration. Name, display text and global DND state are never used for ownership.
+- `KeepAwakePort` uses `focusflow/screen` to set `FLAG_KEEP_SCREEN_ON` on the current Activity only. There is no wake lock and no new dependency.
+- Clarifications of the paragraph above:
+  1. API 26–28 → manual fallback; no ConditionProviderService.
+  2. Activation uses `SOURCE_CONTEXT` so that a user snooze wins.
+  3. Deactivation removes the session rule after `STATE_FALSE`; no global DND call is made.
+  4. A recovered session never re-acquires DND (no persisted override flag exists).
+  5. While a DND obligation is unresolved, Start stays blocked (`cleanupBlocked`). `SessionCoordinator.retryCleanupClear()` lifts the block after cleanup is confirmed.
+  6. Orientation: the Phase 4 controller is unchanged.
+  7. `KeepAwakePort` replaces the planned `wakelock_plus`. `BoundaryReminderPort` is deferred.
+
+  Device behaviour is unverified.
+
 ## 6. Theme extensibility
 `ThemeDefinition(id,version,tokens,brightness,accessibility,entitlementKey?)`; ThemeRegistry maps stable IDs to built-in definitions. ThemeController loads selected ID and checks entitlement; unknown/missing/locked theme falls back to Light with visible explanation. MVP five themes all free. `EntitlementRepository` abstraction only; no fake premium unlock in release, no billing SDK until actual purchase/restore spec. Theme selection never recreates timer or audio controllers. No downloaded executable theme code.
 
